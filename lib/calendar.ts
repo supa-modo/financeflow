@@ -1,11 +1,7 @@
-const nairobiDate = new Intl.DateTimeFormat("en-CA", {
-  timeZone: "Africa/Nairobi", year: "numeric", month: "2-digit", day: "2-digit",
-});
-
-export function today() {
-  const parts = Object.fromEntries(nairobiDate.formatToParts(new Date()).map(({ type, value }) => [type, value]));
-  return `${parts.year}-${parts.month}-${parts.day}`;
-}
+// Kenya keeps UTC+3 all year, so the day needs no time zone database.
+export const dayOf = (at: number) => new Date(at + 3 * 3_600_000).toISOString().slice(0, 10);
+export const today = () => dayOf(Date.now());
+export const timeOf = (at: number) => new Date(at + 3 * 3_600_000).toISOString().slice(11, 16);
 
 export function dateValue(day: string) {
   return new Date(`${day}T00:00:00Z`);

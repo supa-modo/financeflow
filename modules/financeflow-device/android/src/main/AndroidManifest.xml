@@ -1,0 +1,5 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <!-- Reading only. The app never sends messages, and nothing it reads leaves the phone. -->
+  <uses-permission android:name="android.permission.READ_SMS" />
+  <uses-feature android:name="android.hardware.telephony" android:required="false" />
+</manifest>

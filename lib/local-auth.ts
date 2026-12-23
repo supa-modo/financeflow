@@ -1,39 +1,43 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import * as Crypto from "expo-crypto";
 import * as SecureStore from "expo-secure-store";
-import { pbkdf2Async } from "@noble/hashes/pbkdf2.js";
-import { sha256 } from "@noble/hashes/sha2.js";
-import { bytesToHex, hexToBytes } from "@noble/hashes/utils.js";
 import { Platform } from "react-native";
+import { z } from "zod";
+import { derive, fromBase64, randomKey, toBase64 } from "./crypto";
 import { requireThat } from "./ledger-schema";
 import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from "./validation";
 
 const credentialKey = "financeflow.credentials.v1";
-type Credential = { identifier: string; salt: string; verifier: string };
-const read = () => Platform.OS === "web" ? AsyncStorage.getItem(credentialKey) : SecureStore.getItemAsync(credentialKey);
-const write = (value: string) => Platform.OS === "web" ? AsyncStorage.setItem(credentialKey, value)
-  : SecureStore.setItemAsync(credentialKey, value, { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY });
-const normalize = (value: string) => value.includes("@") ? value.trim().toLowerCase() : value.replace(/[\s-]/g, "").replace(/^(?:\+?254|0)/, "254");
-const derive = (password: string, salt: string) => pbkdf2Async(sha256, password, hexToBytes(salt), { c: 600_000, dkLen: 32, asyncTick: 8 });
+const ROUNDS = 600_000;
+/** Salt and verifier are hex. The password itself is never stored. */
+export const credentialSchema = z.object({ identifier: z.string().min(1).max(200), salt: z.string().regex(/^[0-9a-f]{32}$/), verifier: z.string().regex(/^[0-9a-f]{64}$/) });
+export type Credential = z.infer<typeof credentialSchema>;
 
-export async function loadCredential() {
+const web = Platform.OS === "web";
+const read = () => (web ? AsyncStorage.getItem(credentialKey) : SecureStore.getItemAsync(credentialKey));
+const write = (value: string) => (web ? AsyncStorage.setItem(credentialKey, value)
+  : SecureStore.setItemAsync(credentialKey, value, { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY }));
+
+const hex = (bytes: Uint8Array) => Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+const bytes = (text: string) => Uint8Array.from(text.match(/../g) ?? [], (pair) => parseInt(pair, 16));
+const verifierFor = async (password: string, salt: string) => hex(fromBase64(await derive(password, toBase64(bytes(salt)), ROUNDS)));
+
+export async function loadCredential(): Promise<Credential | null> {
   const value = await read();
-  return value ? JSON.parse(value) as Credential : null;
+  return value ? credentialSchema.parse(JSON.parse(value)) : null;
 }
+export const saveCredential = (credential: Credential) => write(JSON.stringify(credential));
+export const eraseCredential = async () => { if (web) await AsyncStorage.removeItem(credentialKey); else await SecureStore.deleteItemAsync(credentialKey); };
 
-export async function createCredential(identifier: string, password: string) {
-  requireThat(!await loadCredential(), "This device already has a local profile. Sign in with its existing credentials.");
+export async function makeCredential(identifier: string, password: string): Promise<Credential> {
   requireThat(password.length >= MIN_PASSWORD_LENGTH && password.length <= MAX_PASSWORD_LENGTH, "Use a password between 8 and 128 characters.");
-  const salt = bytesToHex(await Crypto.getRandomBytesAsync(16));
-  await write(JSON.stringify({ identifier: normalize(identifier), salt, verifier: bytesToHex(await derive(password, salt)) }));
+  const salt = hex(fromBase64(randomKey(16)));
+  return { identifier: identifier.trim(), salt, verifier: await verifierFor(password, salt) };
 }
 
-export async function verifyCredential(identifier: string, password: string) {
-  const credential = await loadCredential();
-  requireThat(credential, "Create a local profile with Sign Up to get started.");
-  requireThat(password.length <= MAX_PASSWORD_LENGTH, "The sign-in details do not match this device.");
-  const actual = await derive(password, credential.salt);
-  const expected = hexToBytes(credential.verifier);
-  const difference = actual.reduce((result, byte, index) => result | (byte ^ expected[index]!), 0);
-  requireThat(difference === 0 && credential.identifier === normalize(identifier), "The sign-in details do not match this device.");
+export async function passwordMatches(credential: Credential, password: string) {
+  if (!password || password.length > MAX_PASSWORD_LENGTH) return false;
+  const actual = await verifierFor(password, credential.salt);
+  let difference = 0;
+  for (let i = 0; i < credential.verifier.length; i += 1) difference |= actual.charCodeAt(i) ^ credential.verifier.charCodeAt(i);
+  return difference === 0;
 }

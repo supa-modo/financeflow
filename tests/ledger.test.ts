@@ -13,7 +13,7 @@ const input = { name: "M-Pesa", provider: "Safaricom", type: "mobile-money", lab
 const bill: BillInput = {
   name: "Internet", category: "Utilities", note: "", reference: "",
   preferredAccountId: "mpesa", expected: 120_000, variable: false, firstDue: date, end: null,
-  repeat: "monthly", intervalDays: 30, reminders: [7, 1, 0],
+  repeat: "monthly", intervalDays: 30, reminders: [7, 1, 0], incomeId: null,
 };
 const account = (balance = 850_000) => applyCommand(emptyLedger, { type: "save-account", input, balance, date: start }, "mpesa");
 const payment = {
@@ -117,7 +117,7 @@ test("restore rejects malformed, duplicate and dangling ledger records", () => {
 test("version one data opens under the void-aware ledger format", () => {
   const legacy = { ...account(), version: 1 };
   const upgraded = readLedger(legacy);
-  assert.equal(upgraded.version, 2);
+  assert.equal(upgraded.version, 3);
   assert.deepEqual(upgraded.entries, legacy.entries);
   assert.equal(trackedTotal(upgraded, date), 850_000);
 });
