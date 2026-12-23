@@ -1,68 +1,56 @@
 import "../global.css";
-import "../lib/applyAppFonts";
 import React, { useEffect, useState } from "react";
-import { ActivityIndicator, View } from "react-native";
-import { Stack, useRootNavigationState, useRouter } from "expo-router";
+import { View } from "react-native";
+import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import * as SplashScreen from "expo-splash-screen";
 import { useFonts } from "expo-font";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { useReducedMotion } from "react-native-reanimated";
 import { SafeAreaProvider } from "react-native-safe-area-context";
-import { GOOGLE_SANS_FLEX_9PT } from "../constants/typography";
+import { LockScreen, StorageProblem } from "../components/auth/lock-screen";
 import { AppSplash } from "../components/brand/AppSplash";
-import { StorageRecovery } from "../components/finance/storage-recovery";
+import { ToastHost } from "../components/ui/sheet";
+import { GOOGLE_SANS_FLEX_9PT } from "../constants/typography";
 import { AppStoreProvider, useAppStore } from "../lib/AppStore";
+import { clearExports } from "../lib/backup";
+import { setTab } from "../lib/tabs";
+import { colors, stackTransition } from "../lib/theme";
 
 void SplashScreen.preventAutoHideAsync();
+export const unstable_settings = { anchor: "index" };
 
-const sheetOptions = { presentation: "transparentModal", animation: "none", contentStyle: { backgroundColor: "transparent" } } as const;
-
-export const unstable_settings = { initialRouteName: "index" };
-
-function RootLayoutNav() {
+function Root() {
   const [fontsLoaded] = useFonts(GOOGLE_SANS_FLEX_9PT);
-  const [splashVisible, setSplashVisible] = useState(true);
-  const { ready, storageError, signedIn, recoveryComplete, clearRecovery } = useAppStore();
-  const router = useRouter();
-  const nav = useRootNavigationState();
-  useEffect(() => {
-    if (ready && recoveryComplete && nav?.key) {
-      router.replace("/home");
-      clearRecovery();
-    }
-  }, [ready, recoveryComplete, nav?.key, router, clearRecovery]);
-
+  const [splash, setSplash] = useState(true);
+  const { status } = useAppStore();
+  const reduced = useReducedMotion();
+  // After the first unlock the pages stay mounted under the lock screen, so a half-filled form is not lost.
+  const [entered, setEntered] = useState(false);
+  if (status === "open" && !entered) setEntered(true);
+  if (status === "welcome" && entered) setEntered(false);
+  useEffect(() => { clearExports(); }, []);
+  useEffect(() => { if (status === "welcome") setTab("home", "bills"); }, [status]);
   if (!fontsLoaded) return null;
-
-  return <>
+  const inside = status === "open" || (status === "locked" && entered);
+  return <View style={{ flex: 1, backgroundColor: colors.canvas }}>
     <StatusBar style="dark" />
-    {ready ? <Stack screenOptions={{ headerShown: false, animation: "fade" }}>
-      <Stack.Screen name="index" />
-      <Stack.Protected guard={signedIn}>
-        <Stack.Screen name="home" options={{ gestureEnabled: false }} />
-        <Stack.Screen name="accounts" />
-        <Stack.Screen name="account" />
-        <Stack.Screen name="add-account" options={{ animation: "slide_from_right" }} />
-        <Stack.Screen name="activity" />
-        <Stack.Screen name="activity-detail" />
-        <Stack.Screen name="bills" />
-        <Stack.Screen name="bill" />
-        <Stack.Screen name="edit-bill" />
-        <Stack.Screen name="insights" />
-        <Stack.Screen name="settings" />
-        <Stack.Screen name="backup" />
-        <Stack.Screen name="reminders" />
-        <Stack.Screen name="update-balance" options={sheetOptions} />
-        <Stack.Screen name="record-activity" options={sheetOptions} />
-        <Stack.Screen name="transfer" options={sheetOptions} />
-        <Stack.Screen name="pay-bill" options={sheetOptions} />
-      </Stack.Protected>
-    </Stack> : storageError ? <StorageRecovery /> : <View className="flex-1 justify-center bg-white">
-      <ActivityIndicator color="#0A66FF" />
-    </View>}
-    {splashVisible ? <AppSplash onFinish={() => setSplashVisible(false)} /> : null}
-  </>;
+    {inside || status === "welcome" ? <View style={{ flex: 1 }} importantForAccessibility={status === "locked" ? "no-hide-descendants" : "auto"} accessibilityElementsHidden={status === "locked"}>
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.canvas }, ...stackTransition(reduced) }}>
+        <Stack.Screen name="index" options={{ animation: "fade" }} />
+        <Stack.Protected guard={inside}>
+          <Stack.Screen name="home" options={{ animation: "fade", gestureEnabled: false }} />
+          {["account", "activity", "backup", "bill", "budget", "categories", "check-in", "edit-account", "edit-bill", "entry", "goal", "income", "messages", "pay", "profile", "record", "restore", "review", "settings", "sort"].map((name) => <Stack.Screen key={name} name={name} />)}
+        </Stack.Protected>
+      </Stack>
+      <ToastHost />
+    </View> : null}
+    {status === "error" ? <StorageProblem /> : null}
+    {status === "locked" ? <LockScreen /> : null}
+    {splash ? <AppSplash onFinish={() => setSplash(false)} /> : null}
+  </View>;
 }
 
 export default function RootLayout() {
-  return <SafeAreaProvider><AppStoreProvider><RootLayoutNav /></AppStoreProvider></SafeAreaProvider>;
+  return <GestureHandlerRootView style={{ flex: 1 }}><SafeAreaProvider><AppStoreProvider><Root /></AppStoreProvider></SafeAreaProvider></GestureHandlerRootView>;
 }

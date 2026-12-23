@@ -6,11 +6,12 @@
   "scripts": {
     "start": "expo start",
     "start:clear": "expo start --clear",
-    "android": "expo start --android",
-    "ios": "expo start --ios",
+    "android": "expo run:android",
+    "ios": "expo run:ios",
     "web": "expo start --web",
-    "typecheck": "tsc --noEmit",
-    "test": "tsx --test tests/*.test.ts"
+    "typecheck": "tsc --noEmit --incremental --tsBuildInfoFile node_modules/.cache/types.tsbuildinfo",
+    "test": "tsx --test tests/*.test.ts",
+    "test:browser": "node tests/browser/run.mjs"
   },
   "dependencies": {
     "@expo/vector-icons": "^15.0.3",

@@ -24,9 +24,13 @@ const INCOME_HINTS: [RegExp, string][] = [
 
 export const normalParty = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 
-export function ruleFor(rules: Rule[], party: string) {
+const KEEP = /^(?:KRA|NTSA|SHA|NHIF|NSSF|DSTV|KFC|ATM|USA|UK|TV|HELB|KASNEB|CIC|ABC)$/;
+/** Messages shout names in capitals. Initials such as KPLC stay as they are. */
+export const properName = (value: string) => value.replace(/[A-Z][A-Z']+/g, (word) => (KEEP.test(word) || !/[AEIOUY]/.test(word) ? word : word[0] + word.slice(1).toLowerCase()));
+
+export function ruleFor(rules: Rule[], party: string, direction: 1 | -1) {
   const name = " " + normalParty(party) + " ";
-  return rules.filter((rule) => name.includes(" " + normalParty(rule.match) + " ")).sort((a, b) => b.match.length - a.match.length)[0];
+  return rules.filter((rule) => (rule.direction ?? direction) === direction && name.includes(" " + normalParty(rule.match) + " ")).sort((a, b) => b.match.length - a.match.length)[0];
 }
 
 /** Best guess, or "" when nothing fits. An empty category goes to the "to sort" list instead of being guessed. */

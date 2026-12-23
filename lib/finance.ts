@@ -1,42 +1,12 @@
-import type { Ionicons } from "@expo/vector-icons";
+import type { accountTypes } from "./ledger-schema";
 
-export type AccountType =
-  | "mobile-money"
-  | "bank"
-  | "money-market"
-  | "sacco"
-  | "cash"
-  | "investment"
-  | "fixed-deposit"
-  | "other";
+export type AccountType = typeof accountTypes[number];
 
-export type Account = {
-  id: string;
-  name: string;
-  provider: string;
-  type: AccountType;
-  balance: number;
-  previousBalance: number;
-  lastVerifiedDaysAgo: number;
-  includeInTotal: boolean;
-  note?: string;
-};
-
-export type ActivityKind = "money-in" | "expense" | "transfer" | "bill" | "unclassified" | "investment" | "correction";
-
-export type ActivityItem = {
-  id: string;
-  title: string;
-  detail: string;
-  amount: number;
-  kind: ActivityKind;
-  when: string;
-};
-
+type IconName = keyof typeof import("@expo/vector-icons").Ionicons.glyphMap;
 type AccountTypeMeta = {
   label: string;
   shortLabel?: string;
-  icon: keyof typeof Ionicons.glyphMap;
+  icon: IconName;
   color: string;
   tint: string;
   liquid: boolean;
@@ -44,89 +14,16 @@ type AccountTypeMeta = {
 };
 
 export const ACCOUNT_TYPES: Record<AccountType, AccountTypeMeta> = {
-  "mobile-money": {
-    label: "M-Pesa",
-    icon: "phone-portrait-outline",
-    color: "#12B76A",
-    tint: "#E8F8F0",
-    liquid: true,
-    providers: ["Safaricom M-Pesa", "Airtel Money", "T-Kash"],
-  },
-  bank: {
-    label: "Bank",
-    icon: "business-outline",
-    color: "#0A66FF",
-    tint: "#EAF2FF",
-    liquid: true,
-    providers: [
-      "KCB Bank",
-      "Equity Bank",
-      "Co-operative Bank",
-      "NCBA Bank",
-      "Absa Bank Kenya",
-      "Standard Chartered",
-      "Stanbic Bank",
-      "I&M Bank",
-      "Family Bank",
-    ],
-  },
-  "money-market": {
-    label: "Money Market",
-    shortLabel: "MMF",
-    icon: "bar-chart-outline",
-    color: "#7A5AF8",
-    tint: "#F1EDFE",
-    liquid: false,
-    providers: [
-      "CIC Money Market Fund",
-      "Sanlam Money Market Fund",
-      "Etica Money Market Fund",
-      "Britam Money Market Fund",
-      "Old Mutual Money Market Fund",
-      "Cytonn Money Market Fund",
-    ],
-  },
-  sacco: {
-    label: "SACCO",
-    icon: "people-outline",
-    color: "#F04438",
-    tint: "#FEECEB",
-    liquid: false,
-    providers: ["Stima SACCO", "Mwalimu National SACCO", "Kenya Police SACCO", "Unaitas SACCO"],
-  },
-  cash: {
-    label: "Cash",
-    icon: "wallet-outline",
-    color: "#F79009",
-    tint: "#FEF4E6",
-    liquid: true,
-    providers: [],
-  },
-  investment: {
-    label: "Investment",
-    icon: "trending-up-outline",
-    color: "#0E9384",
-    tint: "#E6F6F4",
-    liquid: false,
-    providers: ["NSE Stocks (CDS)", "Treasury Bills", "Treasury Bonds", "Unit Trust"],
-  },
-  "fixed-deposit": {
-    label: "Fixed Deposit",
-    shortLabel: "Fixed Dep.",
-    icon: "lock-closed-outline",
-    color: "#444CE7",
-    tint: "#EEF0FD",
-    liquid: false,
-    providers: ["KCB Bank", "Equity Bank", "Co-operative Bank", "NCBA Bank"],
-  },
-  other: {
-    label: "Other",
-    icon: "ellipsis-horizontal",
-    color: "#667085",
-    tint: "#F2F4F7",
-    liquid: true,
-    providers: [],
-  },
+  "mobile-money": { label: "Mobile money", icon: "phone-portrait-outline", color: "#12A150", tint: "#E7F8EF", liquid: true, providers: ["M-Pesa", "Airtel Money", "T-Kash"] },
+  bank: { label: "Bank", icon: "business-outline", color: "#1668E3", tint: "#EBF2FF", liquid: true,
+    providers: ["KCB Bank", "Equity Bank", "Co-operative Bank", "NCBA Bank", "Absa Bank Kenya", "I&M Bank", "Stanbic Bank", "Standard Chartered", "DTB", "Family Bank", "M-Shwari", "KCB M-Pesa"] },
+  "money-market": { label: "Money market", icon: "bar-chart-outline", color: "#8B5CF6", tint: "#F2EDFE", liquid: false,
+    providers: ["CIC Money Market Fund", "Sanlam Money Market Fund", "Etica Money Market Fund", "Britam Money Market Fund", "Old Mutual Money Market Fund", "Cytonn Money Market Fund", "Ziidi"] },
+  sacco: { label: "SACCO", icon: "people-outline", color: "#DB2777", tint: "#FDECF4", liquid: false, providers: ["Stima SACCO", "Mwalimu National SACCO", "Kenya Police SACCO", "Unaitas SACCO"] },
+  cash: { label: "Cash", icon: "wallet-outline", color: "#EA7317", tint: "#FEF1E6", liquid: true, providers: [] },
+  investment: { label: "Investment", icon: "trending-up-outline", color: "#0891B2", tint: "#E5F6FA", liquid: false, providers: ["NSE Stocks (CDS)", "Treasury Bills", "Treasury Bonds", "Unit Trust"] },
+  "fixed-deposit": { label: "Fixed deposit", icon: "lock-closed-outline", color: "#B7860B", tint: "#FBF4E0", liquid: false, providers: ["KCB Bank", "Equity Bank", "Co-operative Bank", "NCBA Bank"] },
+  other: { label: "Other", icon: "ellipsis-horizontal", color: "#667085", tint: "#F1F3F7", liquid: true, providers: [] },
 };
 
 export const ACCOUNT_TYPE_ORDER: AccountType[] = [
@@ -140,28 +37,32 @@ export const ACCOUNT_TYPE_ORDER: AccountType[] = [
   "other",
 ];
 
-export const STALE_AFTER_DAYS = 30;
+const group = (text: string) => text.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 
-export function formatKES(amount: number, options: { signed?: boolean } = {}): string {
-  const rounded = Math.round(Math.abs(amount) * 100) / 100;
-  const grouped = rounded.toFixed(Number.isInteger(rounded) ? 0 : 2).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-  const sign = amount < 0 ? "-" : options.signed && amount > 0 ? "+" : "";
-  return `${sign}KES ${grouped}`;
+/** Money is kept in cents. Cents show only when there are some. */
+export function kes(cents: number, { sign, plain }: { sign?: boolean; plain?: boolean } = {}) {
+  const value = Math.abs(cents);
+  const rest = value % 100;
+  const mark = cents < 0 ? "-" : sign && cents > 0 ? "+" : "";
+  return mark + (plain ? "" : "KES ") + group(String(Math.floor(value / 100))) + (rest ? "." + String(rest).padStart(2, "0") : "");
 }
 
-export function formatPercent(value: number): string {
-  const sign = value > 0 ? "+" : value < 0 ? "-" : "";
-  return `${sign}${Math.abs(value).toFixed(1)}%`;
+/** Short form for chart axes: 1.2M, 85K. */
+export function compact(cents: number) {
+  const value = Math.abs(cents) / 100;
+  const trim = (number: number) => String(Number(number.toFixed(number < 10 ? 1 : 0)));
+  const text = value >= 999_500 ? trim(value / 1_000_000) + "M" : value >= 1000 ? trim(value / 1000) + "K" : trim(value);
+  return (cents < 0 ? "-" : "") + text;
 }
 
-export function verifiedLabel(daysAgo: number): string {
-  if (daysAgo <= 0) return "Checked today";
-  if (daysAgo === 1) return "Checked yesterday";
-  return `Checked ${daysAgo} days ago`;
+export const percent = (share: number) => (share > 0 && share < 0.01 ? "<1%" : Math.round(share * 100) + "%");
+
+export function agoLabel(days: number) {
+  return days <= 0 ? "today" : days === 1 ? "yesterday" : days < 60 ? days + " days ago" : Math.round(days / 30) + " months ago";
 }
 
 export function dueLabel(days: number): string {
-  if (days < 0) return `${Math.abs(days)}d overdue`;
+  if (days < 0) return `${Math.abs(days)} ${days === -1 ? "day" : "days"} late`;
   if (days === 0) return "Due today";
   if (days === 1) return "Due tomorrow";
   return `In ${days} days`;

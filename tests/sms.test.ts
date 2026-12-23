@@ -5,8 +5,9 @@ import { addDays, dayOf, today } from "../lib/calendar";
 import { occurrences } from "../lib/bills";
 import { applyCommand, balanceSeries, project, readLedger, trackedTotal } from "../lib/ledger";
 import { emptyLedger, type Ledger } from "../lib/ledger-schema";
-import { detectAccounts, importMessages, openFromMessages, sortParty, unsorted } from "../lib/sms/import";
+import { connectMessages, detectAccounts, importMessages, openFromMessages, sortParty, unsorted } from "../lib/sms/import";
 import { parseMessage, type RawMessage, type Txn } from "../lib/sms/parse";
+import { sampleMessages } from "../lib/sms/samples";
 
 // Every message here is invented. Never add a real one: this repository is public.
 const NOW = Date.now();
@@ -197,7 +198,7 @@ test("a paybill that matches a bill's reference settles that bill", () => {
 test("sorting one payment files the rest from the same place and is remembered", () => {
   const first = importMessages(wallet(100_000), [mpesa(pay("KKKKKKKK01", "100.00", "MAMA NJERI", "900.00"), 9), mpesa(pay("KKKKKKKK02", "50.00", "MAMA NJERI", "850.00"), 8)], id).ledger;
   assert.equal(unsorted(first).length, 2);
-  const sorted = sortParty(first, "MAMA NJERI", "Food", "rule");
+  const sorted = sortParty(first, "MAMA NJERI", -1, "Food", "rule");
   assert.equal(unsorted(sorted).length, 0);
   const next = importMessages(sorted, [mpesa(pay("KKKKKKKK03", "20.00", "MAMA NJERI", "830.00"), 1)], id).ledger;
   assert.equal(project(next).movements[0]?.category, "Food");
@@ -247,4 +248,25 @@ test("importing 3,000 messages stays quick", () => {
   assert.equal(posted, 3000);
   assert.equal(balanceOf(ledger, "wallet"), balance);
   assert.ok(imported < 4000);
+});
+
+test("messages can be connected to an account that already exists", () => {
+  const now = Date.now();
+  const raws = [{ sender: "MPESA", at: now - 60_000, body: "SMPL000001 Confirmed. Ksh200.00 paid to SAMPLE SHOP. on 1/12/26 at 9:15 AM New M-PESA balance is Ksh800.00. Transaction cost, Ksh0.00." }];
+  const opened = applyCommand(emptyLedger, { type: "save-account", input: { name: "Mine", provider: "M-Pesa", type: "mobile-money", label: "", note: "", includeInTotal: true }, balance: 100_000, date: dayOf(now - 5 * 86_400_000) }, "mine");
+  const result = connectMessages(opened, [{ source: "mpesa", hint: "", name: "M-Pesa", accountId: "mine" }], raws, now - 30 * 86_400_000, now, id);
+  assert.equal(result.posted, 1);
+  assert.equal(result.ledger.accounts.length, 1);
+  assert.equal(project(result.ledger).balances.get("mine"), 80_000);
+  assert.equal(result.ledger.profile.smsEnabled, true);
+});
+
+test("the sample messages used in the browser preview all reconcile", () => {
+  const raws = sampleMessages();
+  const picks = detectAccounts(raws).map(({ source, hint, label, balance }) => ({ source, hint, name: label, balance }));
+  const { ledger, review } = connectMessages(emptyLedger, picks, raws, 1, Date.now(), id);
+  assert.equal(review, 1);
+  const { balances } = project(ledger);
+  detectAccounts(raws).forEach((item) => assert.equal(balances.get(ledger.accounts.find(({ sms }) => sms!.source === item.source)!.id), item.balance));
+  assert.ok(readLedger(JSON.parse(JSON.stringify(ledger))));
 });

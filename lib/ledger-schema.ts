@@ -54,6 +54,8 @@ export const goalInput = z.object({ name: title, target: positive, due: day.null
 export const ruleInput = z.object({
   match: z.string().trim().min(2).max(100),
   category: z.string().trim().max(100), toAccountId: id.nullable(), billId: id.nullable(),
+  /** 1 for money received, -1 for money paid. Null covers both. */
+  direction: z.union([z.literal(1), z.literal(-1)]).nullable().default(null),
 });
 /** Messages already handled, so none is counted twice, also after a restore. Text is kept only while one waits for review. */
 const message = z.object({
@@ -66,6 +68,8 @@ const profile = z.object({
   email: z.string().max(200).default(""), phone: z.string().max(40).default(""),
   biometric: z.boolean().default(false), lockAfter: z.union([z.literal(0), z.literal(1), z.literal(5), z.literal(15)]).default(1),
   smsEnabled: z.boolean().default(false), smsSince: z.number().int().min(0).default(0), lastBackup: day.nullable().default(null),
+  /** Suggestions the person has closed. */
+  dismissed: z.array(z.string().max(40)).max(50).default([]),
 });
 export const ledgerSchema = z.object({
   version: z.union([z.literal(1), z.literal(2), z.literal(3)]), profile,
@@ -99,7 +103,7 @@ export const emptyLedger: Ledger = {
   version: 3,
   profile: {
     name: "there", masked: false, reminders: false, freshnessDays: 0, monthlyReview: false, email: "", phone: "",
-    biometric: false, lockAfter: 1, smsEnabled: false, smsSince: 0, lastBackup: null,
+    biometric: false, lockAfter: 1, smsEnabled: false, smsSince: 0, lastBackup: null, dismissed: [],
   },
   accounts: [], entries: [], bills: [], overrides: [], reserves: {}, labels: [], categories: [],
   incomes: [], budgets: [], goals: [], rules: [], messages: [],

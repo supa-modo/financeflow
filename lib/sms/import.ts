@@ -1,8 +1,8 @@
 import { addDays, dayOf } from "../calendar";
 import { closed, currentRevision, occurrences } from "../bills";
 import { accountInput, requireThat, type AccountRecord, type Entry, type Ledger, type MessageRecord, type Snapshot } from "../ledger-schema";
-import { project, wellFunded } from "../ledger";
-import { guessCategory, normalParty, ruleFor } from "./categorize";
+import { applyCommand, project, wellFunded } from "../ledger";
+import { guessCategory, normalParty, properName, ruleFor } from "./categorize";
 import { parseMessage, type RawMessage, type Txn } from "./parse";
 import { sourceByKey } from "./sources";
 
@@ -157,13 +157,25 @@ class Poster {
     }
     this.record(txn, "posted", { entryId: id });
     this.posted += 1;
+    if (txn.other?.balance !== undefined && main.type === "transfer") this.matchOther(txn, id, date, base);
     this.recent = [...this.recent.filter((item) => txn.at - item.txn.at <= PAIR_WINDOW), { id, txn, accountId }];
   }
 
+  /** The wallet's message also states the savings balance. A difference there is usually interest. */
+  private matchOther(txn: Txn, id: string, date: string, base: Pick<Entry, "date" | "at" | "ref" | "sms" | "note">) {
+    const account = this.accountFor(txn.other!.source, "");
+    if (!account) return;
+    const { index, newest } = this.slot(account.id, date, txn.at);
+    const expected = this.expectedAt(account.id, date, index, newest);
+    const difference = txn.other!.balance! - expected;
+    if (newest && difference) this.insert(index, newest, [{ ...base, type: "snapshot", id: id + ":other", accountId: account.id, balance: txn.other!.balance!, opening: false, signedVariance: difference,
+      note: "Balance difference found from a message", splits: [{ kind: "unclassified", category: "", amount: Math.abs(difference) }] }]);
+  }
+
   private plain(txn: Txn, id: string, accountId: string, base: Pick<Entry, "date" | "at" | "ref" | "sms" | "note">): Entry {
-    const rule = ruleFor(this.ledger.rules, txn.party);
+    const rule = ruleFor(this.ledger.rules, txn.party, txn.direction);
     const expense = txn.direction === -1;
-    const title = txn.party || (sourceByKey(txn.source)?.label ?? "Account") + (expense ? " payment" : " deposit");
+    const title = properName(txn.party) || (sourceByKey(txn.source)?.label ?? "Account") + (expense ? " payment" : " deposit");
     const [kind, category] = txn.kind === "savings" ? ["correction", "Savings"] as const
       : txn.kind === "fuliza-repay" ? ["correction", "Fuliza"] as const
       : txn.kind === "reversal" ? ["correction", "Reversal"] as const
@@ -175,14 +187,14 @@ class Poster {
   }
 
   private entryFor(txn: Txn, id: string, accountId: string, base: Pick<Entry, "date" | "at" | "ref" | "sms" | "note">): Entry {
-    const rule = ruleFor(this.ledger.rules, txn.party);
+    const rule = ruleFor(this.ledger.rules, txn.party, txn.direction);
     const cash = this.accounts.filter((account) => account.type === "cash" && !account.archived);
     const otherId = txn.other ? this.accountFor(txn.other.source, "")?.id
       : txn.kind === "withdraw" || txn.kind === "deposit" ? (cash.length === 1 ? cash[0]!.id : undefined)
       : rule?.toAccountId ?? this.ownAccount(txn);
     if (otherId && otherId !== accountId && this.openedBy(otherId, txn.at)) {
       const out = txn.direction === -1;
-      return { ...base, type: "transfer", id, accountId: out ? accountId : otherId, toId: out ? otherId : accountId, amount: txn.amount, fee: txn.fee, title: txn.party || undefined };
+      return { ...base, type: "transfer", id, accountId: out ? accountId : otherId, toId: out ? otherId : accountId, amount: txn.amount, fee: txn.fee, title: properName(txn.party) || undefined };
     }
     if (txn.kind === "reversal" && txn.reverses) {
       // Money that came back was never really spent or earned, so neither side counts in reports.
@@ -303,13 +315,13 @@ export function unsorted(ledger: Ledger) {
 }
 
 /** Files every waiting entry from the same person or business, and remembers the choice for next time. */
-export function sortParty(ledger: Ledger, title: string, category: string, id: string): Ledger {
+export function sortParty(ledger: Ledger, title: string, direction: 1 | -1, category: string, id: string): Ledger {
   const name = normalParty(title);
   requireThat(name.length >= 2 && category, "Choose a category.");
   const entries = ledger.entries.map((entry) => entry.type === "activity" && entry.sms && !entry.voidedOn && !entry.category
-    && normalParty(entry.title ?? "") === name ? { ...entry, category } : entry);
-  const others = ledger.rules.filter((rule) => normalParty(rule.match) !== name);
-  return { ...ledger, entries, rules: [...others, { id, match: title.slice(0, 100), category, toAccountId: null, billId: null }] };
+    && entry.direction === direction && normalParty(entry.title ?? "") === name ? { ...entry, category } : entry);
+  const others = ledger.rules.filter((rule) => normalParty(rule.match) !== name || (rule.direction !== null && rule.direction !== direction));
+  return { ...ledger, entries, rules: [...others, { id, match: title.slice(0, 100), category, direction, toAccountId: null, billId: null }] };
 }
 
 export type Detected = { source: string; hint: string; label: string; count: number; balance?: number; at: number };
@@ -344,21 +356,28 @@ export function detectAccounts(raws: RawMessage[]): Detected[] {
   return [...found.values()].sort((a, b) => b.count - a.count);
 }
 
-export type Pick_ = { source: string; hint: string; name: string; balance?: number };
+/** `accountId` connects the messages to an account that already exists. */
+export type AccountPick = { source: string; hint: string; name: string; balance?: number; accountId?: string };
 
 /**
  * Opens an account for each pick and links it to its messages. When the messages show balances, the account starts
  * just before the first one after `since`, so its history fills in; otherwise it starts now with the balance given.
  */
-export function openFromMessages(ledger: Ledger, picks: Pick_[], raws: RawMessage[], since: number, now: number, newId: () => string): Ledger {
+export function openFromMessages(ledger: Ledger, picks: AccountPick[], raws: RawMessage[], since: number, now: number, newId: () => string): Ledger {
   const txns = raws.map(parseMessage).filter((item): item is Txn => item?.type === "txn" && item.at >= since).sort(order);
   let next = ledger;
   for (const pick of picks) {
+    if (pick.accountId) {
+      next = applyCommand(next, { type: "link-sms", accountId: pick.accountId, link: { source: pick.source, hint: pick.hint } }, "");
+      continue;
+    }
     const source = sourceByKey(pick.source);
     requireThat(source, "This provider is not supported.");
+    // Savings such as M-Shwari only appear inside the wallet's messages.
+    const inside = txns.find((txn) => txn.other?.source === pick.source && txn.other.balance !== undefined);
     const first = txns.find((txn) => txn.source === pick.source && (!pick.hint || !txn.hint || txn.hint === pick.hint) && txn.balance !== undefined && txn.kind !== "fuliza");
-    const opened = first ? first.at : now;
-    const balance = first ? Math.max(0, first.balance! - first.direction * first.amount + first.fee) : pick.balance;
+    const opened = first ? first.at : inside ? inside.at : now;
+    const balance = first ? Math.max(0, first.balance! - first.direction * first.amount + first.fee) : inside ? Math.max(0, inside.other!.balance! + inside.direction * inside.amount) : pick.balance;
     requireThat(balance !== undefined, "Enter the current balance for " + pick.name + ".");
     const id = newId();
     const input = accountInput.parse({ name: pick.name, provider: source.label, type: source.type, label: "", note: "", includeInTotal: true });
@@ -366,4 +385,10 @@ export function openFromMessages(ledger: Ledger, picks: Pick_[], raws: RawMessag
     next = { ...next, accounts: [...next.accounts, { ...input, id, archived: false, sms: { source: pick.source, hint: pick.hint } }], entries: [...next.entries, opening] };
   }
   return next;
+}
+
+/** Connects the chosen accounts and brings in everything their messages show since `since`. */
+export function connectMessages(ledger: Ledger, picks: AccountPick[], raws: RawMessage[], since: number, now: number, newId: () => string) {
+  const opened = openFromMessages(ledger, picks, raws, since, now, newId);
+  return importMessages({ ...opened, profile: { ...opened.profile, smsEnabled: true, smsSince: since } }, raws.filter(({ at }) => at >= since), newId);
 }

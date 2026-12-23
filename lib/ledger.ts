@@ -102,7 +102,7 @@ function replay(ledger: Ledger, through: string) {
       movements.push({ ...base, kind: "bill", amount: -entry.amount, category: entry.occurrence.category, title: entry.occurrence.title, occurrenceId: entry.occurrence.id });
     } else {
       adjust(entry.accountId, entry.direction * entry.amount);
-      movements.push({ ...base, kind: entry.kind, amount: entry.direction * entry.amount, category: entry.category, title: entry.title || name });
+      movements.push({ ...base, kind: entry.kind, amount: entry.direction * entry.amount, category: entry.category, title: entry.title || entry.category || name });
     }
   }
   return { balances, snapshots, last, movements: movements.reverse(), invalidBalance };
@@ -124,30 +124,33 @@ export function sampleDates(start: string, end: string, points: number) {
 export function balanceSeries(ledger: Ledger, dates: string[], accountId?: string) {
   const included = new Set(accountId ? [accountId] : ledger.accounts.filter((account) => account.includeInTotal).map(({ id }) => id));
   const changes = dailyChanges(ledger);
+  // For the total, money in an account counts from the start: beginning to track it is not a gain.
+  const openings = new Set(accountId ? [] : changes.filter((change) => change.opening && included.has(change.accountId)));
   const values: number[] = [];
   let index = 0;
-  let total = 0;
+  let total = [...openings].reduce((sum, { delta }) => sum + delta, 0);
   for (const date of dates) {
     for (; index < changes.length && changes[index]!.date <= date; index += 1) {
-      if (included.has(changes[index]!.accountId)) total += changes[index]!.delta;
+      if (included.has(changes[index]!.accountId) && !openings.has(changes[index]!)) total += changes[index]!.delta;
     }
     values.push(total);
   }
   return values;
 }
 
-const changeCache = new WeakMap<Ledger, { date: string; accountId: string; delta: number }[]>();
+type Change = { date: string; accountId: string; delta: number; opening?: boolean };
+const changeCache = new WeakMap<Ledger, Change[]>();
 
 /** Every change to every balance in date order, including the effect of check-ins. */
 function dailyChanges(ledger: Ledger) {
   const cached = changeCache.get(ledger);
   if (cached) return cached;
   const { snapshots } = project(ledger, "2099-12-31");
-  const changes: { date: string; accountId: string; delta: number }[] = [];
+  const changes: Change[] = [];
   for (const entry of [...ledger.entries].sort(byDate)) {
     if (entry.voidedOn) continue;
     const { date, accountId } = entry;
-    if (entry.type === "snapshot") changes.push({ date, accountId, delta: entry.balance - (snapshots.get(entry.id)?.expected ?? 0) });
+    if (entry.type === "snapshot") changes.push({ date, accountId, opening: entry.opening, delta: entry.balance - (snapshots.get(entry.id)?.expected ?? 0) });
     else if (entry.type === "activity") changes.push({ date, accountId, delta: entry.direction * entry.amount });
     else if (entry.type === "payment") changes.push({ date, accountId, delta: -entry.amount });
     else changes.push({ date, accountId, delta: -entry.amount - entry.fee }, { date, accountId: entry.toId, delta: entry.amount });
@@ -175,7 +178,7 @@ function checkDate(ledger: Ledger, accountId: string, date: string) {
 
 export function wellFunded(ledger: Ledger) {
   const { invalidBalance, balances } = project(ledger);
-  requireThat(!invalidBalance, "This would make an account balance invalid. Check the date, amount and available balance.");
+  requireThat(!invalidBalance, "This would take the account below zero. Check the amount and date, or update the balance first.");
   requireThat(ledger.accounts.every((account) => !account.archived || balances.get(account.id) === 0), "Reactivate the affected account before changing its balance.");
   return ledger;
 }
@@ -294,7 +297,7 @@ export function applyCommand(ledger: Ledger, command: Command, id: string): Ledg
     case "save-goal": return { ...ledger, goals: upsert(ledger.goals, { ...goalInput.parse(command.input), id: command.id ?? id }) };
     case "save-rule": {
       const input = ruleInput.parse(command.input);
-      const existing = ledger.rules.find((item) => item.match.toLowerCase() === input.match.toLowerCase());
+      const existing = ledger.rules.find((item) => item.match.toLowerCase() === input.match.toLowerCase() && item.direction === input.direction);
       return { ...ledger, rules: upsert(ledger.rules, { ...input, id: command.id ?? existing?.id ?? id }) };
     }
     case "remove": {

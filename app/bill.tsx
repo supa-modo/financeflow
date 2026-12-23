@@ -1,81 +1,72 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
+import { CategoryMark } from "../components/marks";
+import { billPill } from "../components/rows";
+import { Button, Card, Empty, IconButton, Row, Section, T } from "../components/ui/kit";
+import { Hero, Page, useMoney } from "../components/ui/screen";
+import { Confirm, OptionSheet } from "../components/ui/sheet";
 import { useAppStore } from "../lib/AppStore";
-import { addMonths, displayDate, validDay } from "../lib/calendar";
 import { closed, currentRevision, occurrences, repeatNames } from "../lib/bills";
-import { Text } from "../components/Text";
-import { BillRow } from "../components/finance/bill-rows";
-import { AmountReview } from "../components/finance/ledger-forms";
-import { Button, Card, Empty, Feedback, Heading, IconButton, Row, Screen, Sheet, useMoney, useSave } from "../components/finance/workspace";
+import { addDays, addMonths, displayDate } from "../lib/calendar";
+import { toast } from "../lib/toast";
 
-export default function BillDetail() {
-  const { id, due } = useLocalSearchParams<{ id: string; due?: string }>();
-  const router = useRouter();
+export const reminderText = (days: number[]) => !days.length ? "None" : [...days].sort((a, b) => b - a).map((day) => (day ? (day === 1 ? "1 day before" : day + " days before") : "On the day")).join(", ");
+
+export default function Bill() {
+  const { id = "", due } = useLocalSearchParams<{ id: string; due?: string }>();
   const { ledger, date, dispatch } = useAppStore();
-  const [historyLimit, setLimit] = useState(8);
-  const [scheduleOpen, setScheduleOpen] = useState(false);
-  const save = useSave();
-  const money = useMoney();
+  const { money } = useMoney();
+  const router = useRouter();
+  const [menu, setMenu] = useState(false);
+  const [ending, setEnding] = useState(false);
   const bill = ledger.bills.find((item) => item.id === id);
-  if (!bill) return <Screen title="Bill"><Empty icon="receipt-outline" title="Bill unavailable" detail="Return to Bills and select a saved schedule." /></Screen>;
-  const { status, details } = currentRevision(bill);
-  const items = occurrences(ledger, bill.revisions[0]!.from, addMonths(date, 24), date, id);
-  const current = (due && validDay(due) ? occurrences(ledger, due, due, date, id)[0] : undefined)
-    ?? items.find((item) => !closed(item)) ?? items.findLast((item) => item.due <= date);
-  const history = items.filter((item) => item.id !== current?.id && (item.due <= date || item.payments.length)).reverse();
-  const nameOf = (accountId: string) => ledger.accounts.find((account) => account.id === accountId)?.name ?? "Account";
-  return <Screen title={details.name} subtitle={repeatNames[details.repeat] + " · " + status}
-    action={<IconButton icon="create-outline" label="Edit bill" onPress={() => router.push({ pathname: "/edit-bill", params: { id } })} />}>
-    {current ? <>
-      <Card padded>
-        <Heading>{displayDate(current.due)}</Heading>
-        <Text className="text-xs font-semibold capitalize text-primary">{current.status}{current.status === "partially paid" && current.due < date ? " · overdue" : ""}</Text>
-        <View className="flex-row gap-4"><AmountReview label={current.variable ? "Estimate" : "Expected"} amount={current.expected} /><AmountReview label="Paid" amount={current.paid} /></View>
-        {current.status === "paid" && current.variable ? <AmountReview label="Actual vs. estimate" amount={current.paid - current.expected} signed /> : null}
-      </Card>
-      {!closed(current) ? <Button icon="card-outline" label="Record payment" onPress={() => {
-        if (due !== current.due) router.setParams({ due: current.due });
-        router.push({ pathname: "/pay-bill", params: { billId: id, due: current.due } });
-      }} /> : null}
-      {current.payments.length ? <><Heading>Payment history</Heading><Card>
-        {current.payments.map((payment, index) => <Row key={payment.id} icon="card-outline" title={nameOf(payment.accountId)}
-          detail={[displayDate(payment.date), payment.reference, payment.note].filter(Boolean).join(" · ")}
-          value={money(payment.amount)} last={index === current.payments.length - 1}
-          onPress={() => router.push({ pathname: "/activity-detail", params: { entryId: payment.id } })} />)}
-      </Card></> : null}
-      {!current.payments.length ? <View className="gap-2">
-        <Feedback message={save.error} />
-        {current.status === "skipped" || current.status === "waived" ? <Button secondary label="Reopen cycle" disabled={save.busy} onPress={() => void save.run(() =>
-          dispatch({ type: "occurrence-status", billId: id, due: current.due, status: "reopen" }))} /> :
-          <View className="flex-row gap-2">
-            <View className="flex-1"><Button secondary label="Skip cycle" disabled={save.busy} onPress={() => void save.run(() =>
-              dispatch({ type: "occurrence-status", billId: id, due: current.due, status: "skipped" }))} /></View>
-            <View className="flex-1"><Button secondary label="Waive cycle" disabled={save.busy} onPress={() => void save.run(() =>
-              dispatch({ type: "occurrence-status", billId: id, due: current.due, status: "waived" }))} /></View>
-          </View>}
-      </View> : null}
-    </> : <Empty icon="calendar-outline" title="No current bill cycle" detail="Edit or resume the schedule to create more due dates." />}
-    <Heading>Schedule</Heading>
-    <Card>
-      <Row icon="repeat-outline" title={repeatNames[details.repeat]} detail={"First due " + displayDate(details.firstDue) + (details.end ? " · Ends " + displayDate(details.end) : "")} />
-      <Row icon="wallet-outline" title="Preferred paying account" detail={details.preferredAccountId ? nameOf(details.preferredAccountId) : "Choose at payment time"} />
-      <Row icon="settings-outline" title="Manage schedule" detail={[details.category, details.reference, details.note].filter(Boolean).join(" · ")} last onPress={() => setScheduleOpen(true)} />
-    </Card>
-    {history.length ? <><Heading>Earlier cycles</Heading><Card>{history.slice(0, historyLimit).map((item, index) =>
-      <BillRow key={item.id} item={item} last={index === Math.min(history.length, historyLimit) - 1}
-        onPress={() => router.setParams({ due: item.due })} />)}</Card>
-      {history.length > historyLimit ? <Button secondary label="Show more cycles" onPress={() => setLimit(historyLimit + 12)} /> : null}</> : null}
-    <Sheet open={scheduleOpen} close={() => setScheduleOpen(false)} title="Manage schedule" subtitle="Existing payments and prior cycles stay in history.">
-      <Feedback message={save.error} />
-      <Button secondary label={status === "active" ? "Pause future cycles" : "Resume schedule"} disabled={save.busy} onPress={() => void save.run(async () => {
-        await dispatch({ type: "bill-status", billId: id, status: status === "active" ? "paused" : "active" });
-        setScheduleOpen(false);
-      })} />
-      {status !== "archived" ? <Button secondary label="Archive schedule" disabled={save.busy} onPress={() => void save.run(async () => {
-        await dispatch({ type: "bill-status", billId: id, status: "archived" });
-        setScheduleOpen(false);
-      })} /> : null}
-    </Sheet>
-  </Screen>;
+  const all = useMemo(() => (bill ? occurrences(ledger, bill.revisions[0]!.from, addMonths(date, 13), date, id) : []), [ledger, bill, date, id]);
+  if (!bill) return <Page title="Bill"><Section><Card><Empty icon="document-text-outline" title="Bill not found" detail="It may have been removed." /></Card></Section></Page>;
+  const { details, status } = currentRevision(bill);
+  const item = (due && all.find((candidate) => candidate.due === due)) || all.find((candidate) => !closed(candidate));
+  const account = ledger.accounts.find((candidate) => candidate.id === details.preferredAccountId);
+  const income = ledger.incomes.find((candidate) => candidate.id === details.incomeId);
+  const history = all.filter((candidate) => candidate.payments.length || candidate.status === "skipped" || candidate.status === "waived").reverse();
+  const next = all.filter((candidate) => !closed(candidate) && candidate.id !== item?.id && candidate.due > (item?.due ?? date)).slice(0, 3);
+  const run = (work: Promise<unknown>, message: string) => void work.then(() => toast(message), (error: Error) => toast(error.message));
+  const mark = (state: "skipped" | "waived" | "reopen") => item && run(dispatch({ type: "occurrence-status", billId: id, due: item.due, status: state }), state === "reopen" ? "Bill is open again" : state === "skipped" ? "Skipped this time" : "Marked as not needed");
+  const change = (state: "active" | "paused" | "archived", message: string) => run(dispatch({ type: "bill-status", billId: id, status: state }), message);
+
+  return <Page title={details.name} right={<IconButton name="ellipsis-horizontal" label="Bill options" onPress={() => setMenu(true)} />}>
+    <Section index={0} style={{ marginTop: 6 }}><Hero>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+        <View style={{ borderRadius: 30, backgroundColor: "#FFFFFF" }}><CategoryMark name={details.category} size={42} /></View>
+        <View style={{ flex: 1 }}><T v="row" bold color="#FFFFFF">{status === "active" ? (item ? "Due " + displayDate(item.due) : "No bills coming") : status === "paused" ? "Paused" : "Ended"}</T><T v="meta" color="rgba(255,255,255,0.8)">{details.category} · {details.repeat === "custom" ? `Every ${details.intervalDays} days` : repeatNames[details.repeat]}</T></View>
+        {item ? billPill(item, date) : null}
+      </View>
+      <T v="display" num color="#FFFFFF" style={{ marginTop: 14 }}>{item && closed(item) && item.paid ? money(item.paid) : money(item?.remaining || item?.expected || details.expected)}</T>
+      <T v="meta" color="rgba(255,255,255,0.8)">{item?.status === "partially paid" ? `${money(item.paid)} of ${money(item.expected)} paid` : details.variable ? "The amount changes each time" : "Same amount each time"}</T>
+    </Hero></Section>
+    {item ? <Section index={1} style={{ marginTop: 14, flexDirection: "row", gap: 10 }}>
+      {closed(item) ? item.payments.length ? null : <Button style={{ flex: 1 }} kind="soft" label="Open it again" onPress={() => mark("reopen")} /> : <>
+        <Button style={{ flex: 1 }} icon="checkmark-circle-outline" label="Mark as paid" onPress={() => router.push({ pathname: "/pay", params: { billId: id, due: item.due } })} />
+        {item.payments.length ? null : <Button kind="soft" label="Skip" onPress={() => mark("skipped")} />}
+      </>}
+    </Section> : null}
+    <Section title="Plan" index={2}><Card>
+      <Row title="Paid from" value={account?.name ?? "Not chosen"} />
+      <Row title="Covered by" value={income?.name ?? "Not decided"} />
+      <Row title="Reminders" detail={reminderText(details.reminders)} lines={2} />
+      {details.reference ? <Row title="Account number or paybill name" detail={details.reference} /> : null}
+      <Row title="Ends" value={details.end ? displayDate(details.end) : "Never"} last={!details.note} />
+      {details.note ? <Row title="Note" detail={details.note} lines={4} last /> : null}
+    </Card></Section>
+    {status === "active" && next.length ? <Section title="Coming up" index={3}><Card>{next.map((candidate, index) => <Row key={candidate.id} last={index === next.length - 1} title={displayDate(candidate.due)} value={money(candidate.remaining)} onPress={() => router.setParams({ due: candidate.due })} />)}</Card></Section> : null}
+    <Section title="History" index={4}><Card>{history.length ? history.map((candidate, index) => <Row key={candidate.id} last={index === history.length - 1} title={displayDate(candidate.due)}
+      detail={candidate.payments.length ? "Paid " + candidate.payments.map((payment) => displayDate(payment.date, { day: "numeric", month: "short" })).join(", ") : undefined} right={candidate.payments.length ? <T v="row" num>{money(candidate.paid)}</T> : billPill(candidate, date)}
+      onPress={candidate.payments.length ? () => router.push({ pathname: "/entry", params: { id: candidate.payments.at(-1)!.id } }) : () => router.setParams({ due: candidate.due })} />) : <Empty icon="time-outline" title="No payments yet" detail="Each payment you record will be listed here." />}</Card></Section>
+    <OptionSheet open={menu} title={details.name} onClose={() => setMenu(false)}
+      onPick={(key) => { if (key === "edit") router.push({ pathname: "/edit-bill", params: { id } }); else if (key === "waive") mark("waived"); else if (key === "pause") change("paused", "Paused from " + displayDate(addDays(date, 1))); else if (key === "resume") change("active", "Resumes tomorrow"); else setEnding(true); }}
+      options={[{ key: "edit", label: "Edit bill", icon: "create-outline" as const },
+        ...(item && !closed(item) && !item.payments.length ? [{ key: "waive", label: "Not needed this time", detail: "For example, the landlord waived it", icon: "close-circle-outline" as const }] : []),
+        status === "active" ? { key: "pause", label: "Pause", detail: "Stop it for a while", icon: "pause-outline" as const } : { key: "resume", label: "Start it again", icon: "play-outline" as const },
+        ...(status === "archived" ? [] : [{ key: "end", label: "End this bill", detail: "Keeps its history", icon: "stop-circle-outline" as const, danger: true }])]} />
+    <Confirm open={ending} title="End this bill?" message="No new dates are added from tomorrow. Payments already recorded stay." action="End bill" danger onClose={() => setEnding(false)} onConfirm={async () => { await dispatch({ type: "bill-status", billId: id, status: "archived" }); toast("Bill ended"); }} />
+  </Page>;
 }

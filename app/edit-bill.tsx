@@ -1,61 +1,70 @@
 import React, { useState } from "react";
+import { View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
+import { AccountField, CategoryField, IncomeField } from "../components/pickers";
+import { AmountField, Button, Chip, Field, Notice, Press, Section, T, Toggle } from "../components/ui/kit";
+import { Page } from "../components/ui/screen";
+import { DateField, useSave } from "../components/ui/sheet";
 import { useAppStore } from "../lib/AppStore";
-import { billCategories, currentRevision, repeatNames } from "../lib/bills";
+import { currentRevision, repeatNames } from "../lib/bills";
+import { formatAmountInput } from "../lib/finance";
+import { success } from "../lib/haptics";
 import { inputFromMinor, minorFromText } from "../lib/ledger";
-import { requireThat, type BillInput } from "../lib/ledger-schema";
-import { useAccountOptions } from "../components/finance/ledger-forms";
-import { Button, Card, Feedback, Input, Row, Screen, Select, Toggle, useSave } from "../components/finance/workspace";
+import { repeats, requireThat, type BillInput } from "../lib/ledger-schema";
+import { requestReminderPermission } from "../lib/reminders";
+import { colors } from "../lib/theme";
+import { toast } from "../lib/toast";
 
-export default function BillForm() {
+const DAYS = [[0, "On the day"], [1, "1 day before"], [3, "3 days before"], [7, "A week before"]] as const;
+
+export default function EditBill() {
   const { id } = useLocalSearchParams<{ id?: string }>();
-  const router = useRouter();
   const { ledger, date, dispatch } = useAppStore();
-  const bill = ledger.bills.find((item) => item.id === id);
-  const existing = bill ? currentRevision(bill).details : null;
-  const options = useAccountOptions();
-  const [draft, setDraft] = useState<BillInput>(existing ?? {
-    name: "", category: "Utilities", note: "", reference: "", expected: 0, variable: false, firstDue: date,
-    end: null, repeat: "monthly", intervalDays: 30, reminders: [7, 1, 0], preferredAccountId: null,
-  });
-  const [amount, setAmount] = useState(existing ? inputFromMinor(existing.expected) : "");
-  const [offsets, setOffsets] = useState(draft.reminders.join(", "));
-  const [interval, setInterval] = useState(String(draft.intervalDays));
+  const router = useRouter();
   const save = useSave();
-  const patch = (update: Partial<BillInput>) => setDraft((value) => ({ ...value, ...update }));
-  const preferred = ledger.accounts.find((account) => account.id === draft.preferredAccountId && account.archived);
-  return <Screen title={existing ? "Edit recurring bill" : "Add recurring bill"} subtitle={existing ? "Changes apply to future cycles" : "Plan a regular household payment"}>
-    <Card padded>
-      <Input label="Bill name" value={draft.name} onChange={(name) => patch({ name })} placeholder="e.g. Home internet" icon="receipt-outline" />
-      <Select label="Category" value={draft.category} onChange={(category) => patch({ category })}
-        options={[...new Set([...billCategories, ...ledger.categories, draft.category])].map((label) => ({ value: label, label }))} />
-      <Input label="Expected amount" value={amount} onChange={setAmount} mode="amount" icon="cash-outline" />
-      <Select label="Preferred paying account" value={draft.preferredAccountId ?? ""} onChange={(value) => patch({ preferredAccountId: value || null })}
-        options={[{ value: "", label: "Choose at payment time" }, ...options, ...(preferred ? [{ value: preferred.id, label: preferred.name + " (inactive)" }] : [])]} />
-      <Input label="Provider or reference (optional)" value={draft.reference} onChange={(reference) => patch({ reference })} />
-      <Input label="Note (optional)" value={draft.note} onChange={(note) => patch({ note })} maxLength={500} />
-    </Card>
-    <Card><Row title="Variable amount" icon="analytics-outline" detail="Mark each cycle paid when the actual bill is settled." last
-      trailing={<Toggle label="Variable amount" value={draft.variable} onChange={(variable) => patch({ variable })} />} /></Card>
-    <Card padded>
-      <Select label="Repeat" value={draft.repeat} onChange={(repeat) => patch({ repeat: repeat as BillInput["repeat"] })}
-        options={Object.entries(repeatNames).map(([value, label]) => ({ value, label }))} />
-      {draft.repeat === "custom" ? <Input label="Repeat every N days" value={interval} onChange={setInterval} mode="number" maxLength={3} /> : null}
-      <Input label="First due date" value={draft.firstDue} onChange={(firstDue) => patch({ firstDue })} mode="date" icon="calendar-outline" />
-      <Input label="End date (optional)" value={draft.end ?? ""} onChange={(end) => patch({ end: end || null })} mode="date" icon="calendar-outline" />
-      <Input label="Reminder days before due" value={offsets} onChange={setOffsets} maxLength={35} icon="notifications-outline" hint="Enter comma-separated offsets from 0 to 60. Use 0 for the due date or leave blank for no reminders." />
-    </Card>
-    <Feedback message={save.error} />
-    <Button label={save.busy ? "Saving…" : existing ? "Save schedule" : "Create recurring bill"} disabled={save.busy} icon="checkmark" onPress={() => void save.run(async () => {
-      const expected = minorFromText(amount);
-      const reminders = offsets.trim() ? [...new Set(offsets.split(",").map((day) => /^\d+$/.test(day.trim()) ? Number(day.trim()) : NaN))] : [];
-      requireThat(!!draft.name.trim() && expected !== null && expected > 0, "Enter a bill name and an expected amount.");
-      requireThat(reminders.length <= 8 && reminders.every((day) => Number.isInteger(day) && day >= 0 && day <= 60), "Enter up to eight reminder offsets between 0 and 60.");
-      const intervalDays = draft.repeat === "custom" ? Number(interval) : 30;
-      requireThat(Number.isInteger(intervalDays) && intervalDays >= 1 && intervalDays <= 365, "Set a repeat interval between 1 and 365 days.");
-      const created = await dispatch({ type: "save-bill", billId: id, input: { ...draft, expected, reminders, intervalDays } });
-      if (id && router.canGoBack()) router.back();
-      else router.replace({ pathname: "/bill", params: { id: id ?? created } });
-    })} />
-  </Screen>;
+  const bill = ledger.bills.find((item) => item.id === id);
+  const [draft, setDraft] = useState<BillInput>(() => bill ? currentRevision(bill).details : {
+    name: "", category: "", note: "", reference: "", preferredAccountId: null, expected: 1, variable: false, firstDue: date, end: null, repeat: "monthly", intervalDays: 30, reminders: [1], incomeId: ledger.incomes.length === 1 ? ledger.incomes[0]!.id : null,
+  });
+  const [amount, setAmount] = useState(bill ? formatAmountInput(inputFromMinor(draft.expected)) : "");
+  const [every, setEvery] = useState(String(draft.intervalDays));
+  const set = (change: Partial<BillInput>) => setDraft((current) => ({ ...current, ...change }));
+
+  const submit = () => save.run(async () => {
+    const expected = minorFromText(amount);
+    requireThat(draft.name.trim(), "Give the bill a name.");
+    requireThat(expected, "Enter the amount.");
+    requireThat(draft.category, "Choose a category.");
+    requireThat(draft.repeat !== "custom" || (Number(every) >= 1 && Number(every) <= 365), "Enter between 1 and 365 days.");
+    if (draft.reminders.length && !ledger.profile.reminders && (await requestReminderPermission())) await dispatch({ type: "profile", updates: { reminders: true } });
+    await dispatch({ type: "save-bill", billId: bill?.id, input: { ...draft, name: draft.name.trim(), note: draft.note.trim(), reference: draft.reference.trim(), expected, intervalDays: Math.round(Number(every)) || 30 } });
+    success();
+    router.back();
+    toast(bill ? "Bill saved" : "Bill added");
+  });
+
+  return <Page title={bill ? "Edit bill" : "Add a bill"} error={save.error} footer={<Button label={bill ? "Save changes" : "Add bill"} busy={save.busy} onPress={() => void submit()} />}>
+    <Section style={{ marginTop: 6, gap: 18 }}>
+      {bill ? <Notice tone="blue" message="Changes apply to bills due from tomorrow. Earlier ones stay as they were." /> : null}
+      <Field label="Name" value={draft.name} onChangeText={(name) => set({ name })} maxLength={100} placeholder="For example, Rent" autoFocus={!bill} />
+      <AmountField label="Amount" value={amount} onChange={setAmount} />
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+        <View style={{ flex: 1 }}><T v="label">The amount changes each time</T><T v="meta">For bills such as electricity. The amount above is your estimate.</T></View>
+        <Toggle label="The amount changes each time" value={draft.variable} onChange={(variable) => set({ variable })} />
+      </View>
+      <CategoryField kind="out" value={draft.category} onChange={(category) => set({ category })} />
+      <View><T v="label" style={{ marginBottom: 8 }}>How often</T><View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>{repeats.map((repeat) => <Chip key={repeat} label={repeat === "custom" ? "Every few days" : repeatNames[repeat]} on={draft.repeat === repeat} onPress={() => set({ repeat })} />)}</View></View>
+      {draft.repeat === "custom" ? <Field label="Days between bills" value={every} onChangeText={(text) => setEvery(text.replace(/\D/g, ""))} keyboardType="number-pad" maxLength={3} /> : null}
+      <DateField label={bill ? "First due date" : "Next due date"} value={draft.firstDue} onChange={(firstDue) => set({ firstDue })} />
+      <View>
+        <DateField label="Last due date" optional placeholder="Never ends" value={draft.end} min={draft.firstDue} onChange={(end) => set({ end })} />
+        {draft.end ? <Press hitSlop={8} style={{ marginTop: 6 }} onPress={() => set({ end: null })}><T v="label" color={colors.primary}>Never ends</T></Press> : null}
+      </View>
+      <IncomeField value={draft.incomeId} onChange={(incomeId) => set({ incomeId })} />
+      <AccountField label="Usually paid from" optional none="Not chosen" value={draft.preferredAccountId} onChange={(preferredAccountId) => set({ preferredAccountId })} />
+      <View><T v="label" style={{ marginBottom: 8 }}>Remind me</T><View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>{DAYS.map(([day, label]) => { const on = draft.reminders.includes(day); return <Chip key={day} label={label} on={on} onPress={() => set({ reminders: on ? draft.reminders.filter((item) => item !== day) : [...draft.reminders, day] })} />; })}</View></View>
+      <Field label="Account number or paybill name" optional value={draft.reference} onChangeText={(reference) => set({ reference })} maxLength={100} hint="When a payment message contains this, the bill is marked as paid for you." />
+      <Field label="Note" optional value={draft.note} onChangeText={(note) => set({ note })} multiline maxLength={500} />
+    </Section>
+  </Page>;
 }
