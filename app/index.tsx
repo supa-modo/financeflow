@@ -1,6 +1,7 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useState } from "react";
 import {
   ActivityIndicator,
+
   Image,
   KeyboardAvoidingView,
   Platform,
@@ -10,7 +11,7 @@ import {
   View,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
+import { Redirect } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { Text } from "../components/Text";
@@ -20,10 +21,10 @@ import { SocialAuthButton } from "../components/auth/SocialAuthButton";
 import { TextLink } from "../components/auth/TextLink";
 import { useAppStore } from "../lib/AppStore";
 import {
-  displayNameFrom,
   validateLogin,
   type LoginErrors,
 } from "../lib/validation";
+import { Button, Feedback, Input, Sheet, useSave } from "../components/finance/workspace";
 
 const welcomeBackground = require("../assets/images/financeflow_welcome_background.jpg");
 const bannerBackground = require("../assets/images/financeflow_banner_background.jpg");
@@ -33,7 +34,6 @@ const BANNER_ASPECT = 1280 / 388;
 const WELCOME_HEIGHT = 158;
 const BANNER_HEIGHT = 110;
 
-type BusyAction = "sign-in" | "create" | "google" | "apple" | "privacy";
 
 const signInShadow = {
   shadowColor: "#0A66FF",
@@ -105,39 +105,26 @@ function WelcomeEdgeFade() {
 
 export default function LoginScreen() {
   const insets = useSafeAreaInsets();
-  const router = useRouter();
-  const { signIn } = useAppStore();
+  const { signIn, signedIn } = useAppStore();
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [passwordVisible, setPasswordVisible] = useState(false);
   const [errors, setErrors] = useState<LoginErrors>({});
-  const [busy, setBusy] = useState<BusyAction | null>(null);
-  const busyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(() => {
-    return () => {
-      if (busyTimer.current) clearTimeout(busyTimer.current);
-    };
-  }, []);
-
-  function begin(action: BusyAction, onDone?: () => void) {
-    if (busy) return;
-    setBusy(action);
-    if (busyTimer.current) clearTimeout(busyTimer.current);
-    busyTimer.current = setTimeout(() => {
-      setBusy(null);
-      onDone?.();
-    }, 1400);
-  }
+  const [register, setRegister] = useState(false);
+  const [newIdentifier, setNewIdentifier] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [info, setInfo] = useState<{ title: string; detail: string } | null>(null);
+  const login = useSave();
+  const signup = useSave();
+  const busy = login.busy;
+  const privacy = () => setInfo({ title: "Your money, your privacy", detail: "FinanceFlow stores your records on this device. Use Backup & restore to export a private copy. The app records the balances and moves you enter manually." });
+  const localSignIn = () => setInfo({ title: "Sign in on this device", detail: "Use the email or phone number and password you chose when creating your local FinanceFlow profile." });
 
   function handleSignIn() {
     const nextErrors = validateLogin(identifier, password);
     setErrors(nextErrors);
     if (nextErrors.identifier || nextErrors.password) return;
-    begin("sign-in", () => {
-      signIn(displayNameFrom(identifier));
-      router.replace("/home");
-    });
+    void login.run(() => signIn(identifier, password, false));
   }
 
   function updateIdentifier(value: string) {
@@ -151,6 +138,8 @@ export default function LoginScreen() {
     if (errors.password)
       setErrors((current) => ({ ...current, password: undefined }));
   }
+
+  if (signedIn) return <Redirect href="/home" />;
 
   return (
     <View
@@ -236,24 +225,26 @@ export default function LoginScreen() {
               <Pressable
                 className="mt-3 self-end active:opacity-70"
                 hitSlop={6}
+                onPress={() => setInfo({ title: "Local password", detail: "Your password is tied to this device. If you have a backup, you can restore it from a new FinanceFlow installation after creating a new local profile." })}
               >
                 <Text className="pr-2 text-xs font-semibold text-primary">
                   Forgot password?
                 </Text>
               </Pressable>
+              <Feedback message={login.error} />
 
               <Pressable
                 onPress={handleSignIn}
-                disabled={busy != null}
+                disabled={busy}
                 accessibilityRole="button"
                 accessibilityState={{
-                  disabled: busy != null,
-                  busy: busy === "sign-in",
+                  disabled: busy,
+                  busy: busy,
                 }}
                 className="mt-4 h-11 flex-row items-center justify-center gap-1.5 rounded-xl bg-primary active:opacity-90"
                 style={signInShadow}
               >
-                {busy === "sign-in" ? (
+                {busy ? (
                   <ActivityIndicator size="small" color="#FFFFFF" />
                 ) : (
                   <>
@@ -269,17 +260,13 @@ export default function LoginScreen() {
                 <Text className="text-[0.85rem] leading-[20px] text-gray-600">
                   Don't have an account?{" "}
                 </Text>
-                {busy === "create" ? (
-                  <ActivityIndicator size="small" color="#0A66FF" />
-                ) : (
-                  <TextLink
+                <TextLink
                     label="Sign Up"
                     textClassName="text-[0.8rem] font-semibold leading-[20px]"
-                    onPress={() => begin("create")}
-                    disabled={busy != null}
+                    onPress={() => { setNewIdentifier(identifier); setRegister(true); }}
+                    disabled={busy}
                     accessibilityLabel="Sign up"
                   />
-                )}
               </View>
 
               <View className="mt-6 flex-row items-center gap-3">
@@ -293,15 +280,15 @@ export default function LoginScreen() {
               <View className="mt-4 flex-row gap-2.5">
                 <SocialAuthButton
                   provider="google"
-                  loading={busy === "google"}
-                  disabled={busy != null && busy !== "google"}
-                  onPress={() => begin("google")}
+
+                  disabled={busy}
+                  onPress={localSignIn}
                 />
                 <SocialAuthButton
                   provider="apple"
-                  loading={busy === "apple"}
-                  disabled={busy != null && busy !== "apple"}
-                  onPress={() => begin("apple")}
+
+                  disabled={busy}
+                  onPress={localSignIn}
                 />
               </View>
             </View>
@@ -336,20 +323,16 @@ export default function LoginScreen() {
                     SACCOs your way.
                   </Text>
                   <Pressable
-                    onPress={() => begin("privacy")}
-                    disabled={busy != null}
+                    onPress={privacy}
+                    disabled={busy}
                     accessibilityRole="button"
                     accessibilityState={{
-                      disabled: busy != null,
-                      busy: busy === "privacy",
+                      disabled: busy,
+                      busy: false,
                     }}
                     className="mt-2 h-[28px] min-w-[130px] flex-row items-center justify-center gap-1 self-start rounded-full bg-ink px-4 active:opacity-90"
                   >
-                    {busy === "privacy" ? (
-                      <ActivityIndicator size="small" color="#FFFFFF" />
-                    ) : (
-                      <>
-                        <Text className="text-[0.7rem] font-semibold text-white">
+                    <Text className="text-[0.7rem] font-semibold text-white">
                           How it works
                         </Text>
                         <Ionicons
@@ -357,8 +340,6 @@ export default function LoginScreen() {
                           size={11}
                           color="#FFFFFF"
                         />
-                      </>
-                    )}
                   </Pressable>
                 </View>
               </View>
@@ -369,16 +350,18 @@ export default function LoginScreen() {
                 </Text>
                 <TextLink
                   label={"Terms\u00A0of\u00A0Service"}
+                  onPress={() => setInfo({ title: "Using FinanceFlow", detail: "FinanceFlow is a personal recording tool. Verify balances and payments with your provider before relying on a record." })}
                   textClassName="text-[0.78rem] font-semibold leading-[20px]"
-                  disabled={busy != null}
+                  disabled={busy}
                 />
                 <Text className="text-[0.78rem] leading-[20px] text-gray-600">
                   {" and "}
                 </Text>
                 <TextLink
                   label={"Privacy\u00A0Policy"}
+                  onPress={privacy}
                   textClassName="text-[0.78rem] font-semibold leading-[20px]"
-                  disabled={busy != null}
+                  disabled={busy}
                 />
                 <Text className="text-[0.78rem] leading-[20px] text-gray-600">
                   .
@@ -388,6 +371,21 @@ export default function LoginScreen() {
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
+      <Sheet open={register} close={() => { if (!signup.busy) setRegister(false); }} title="Create a local profile"
+        subtitle="Choose credentials you can use to unlock FinanceFlow on this device.">
+        <Input label="Email or phone" value={newIdentifier} onChange={setNewIdentifier} icon="mail-outline" />
+        <AuthField value={newPassword} onChangeText={setNewPassword} placeholder="Password (8 characters or more)" icon="password" secureTextEntry />
+        <Feedback message={signup.error} />
+        <Button label={signup.busy ? "Creating profile…" : "Create profile"} disabled={signup.busy} onPress={() => void signup.run(async () => {
+          const errors = validateLogin(newIdentifier, newPassword);
+          if (errors.identifier || errors.password) throw new Error(errors.identifier ?? errors.password);
+          await signIn(newIdentifier, newPassword, true);
+        })} />
+      </Sheet>
+      <Sheet open={Boolean(info)} close={() => setInfo(null)} title={info?.title ?? ""}>
+        <Text className="text-sm leading-5 text-muted">{info?.detail}</Text>
+        <Button label="Done" onPress={() => setInfo(null)} />
+      </Sheet>
     </View>
   );
 }

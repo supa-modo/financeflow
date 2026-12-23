@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useMemo } from "react";
 import { Image, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
@@ -20,14 +20,14 @@ import {
   type NavTab,
 } from "../components/home/BottomNav";
 import { useAppStore } from "../lib/AppStore";
+import { addDays, addMonths, daysBetween, displayDate, monthStart } from "../lib/calendar";
+import { billsNeedingAttention, billTotals, closed, monthlyBills, reserveTarget } from "../lib/bills";
+import { movementLabel, project, trackedTotal, trendFor } from "../lib/ledger";
+import { QuickActions, useFinanceNav, useSave } from "../components/finance/workspace";
 import {
   ACCOUNT_TYPES,
   ACCOUNT_TYPE_ORDER,
-  ANNUAL_BILLS_MONTHLY_EQUIVALENT,
-  BILLS_THIS_MONTH,
-  RECENT_ACTIVITY,
   STALE_AFTER_DAYS,
-  TREND_SERIES,
   dueLabel,
   formatKES,
   formatPercent,
@@ -51,15 +51,6 @@ const MONTHS = [
   "October",
   "November",
   "December",
-];
-const WEEKDAYS = [
-  "Sunday",
-  "Monday",
-  "Tuesday",
-  "Wednesday",
-  "Thursday",
-  "Friday",
-  "Saturday",
 ];
 
 const HIDDEN_AMOUNT = "KES ••••••";
@@ -124,10 +115,12 @@ const ACTIVITY_STYLE: Record<
     tint: "#FEF4E6",
     amountClass: "text-ink",
   },
+  investment: { icon: "trending-up-outline", color: "#0E9384", tint: "#E6F6F4", amountClass: "text-ink" },
+  correction: { icon: "create-outline", color: "#667085", tint: "#F2F4F7", amountClass: "text-ink" },
 };
 
 function greetingFor(date: Date): string {
-  const hour = date.getHours();
+  const hour = (date.getUTCHours() + 3) % 24;
   if (hour < 12) return "Good morning";
   if (hour < 17) return "Good afternoon";
   return "Good evening";
@@ -231,28 +224,18 @@ function ActivityRow({
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { userName, accounts } = useAppStore();
-  const [masked, setMasked] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
-  const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(() => {
-    return () => {
-      if (noticeTimer.current) clearTimeout(noticeTimer.current);
-    };
-  }, []);
-
+  const { userName, accounts, ledger, date, dispatch } = useAppStore();
+  const masked = ledger.profile.masked;
+  const nav = useFinanceNav();
+  const save = useSave();
   const now = new Date();
-  const monthName = MONTHS[now.getMonth()] ?? "";
-  const dateLabel = `${WEEKDAYS[now.getDay()] ?? ""}, ${now.getDate()} ${monthName}`;
+  const monthName = MONTHS[Number(date.slice(5, 7)) - 1] ?? "";
+  const dateLabel = displayDate(date, { weekday: "long", day: "numeric", month: "long" });
 
   const summary = useMemo(() => {
     const included = accounts.filter((account) => account.includeInTotal);
     const total = included.reduce((sum, account) => sum + account.balance, 0);
-    const previous = included.reduce(
-      (sum, account) => sum + account.previousBalance,
-      0,
-    );
+    const previous = trackedTotal(ledger, addDays(monthStart(date), -1)) / 100;
     const liquid = included
       .filter((account) => ACCOUNT_TYPES[account.type].liquid)
       .reduce((sum, account) => sum + account.balance, 0);
@@ -267,7 +250,7 @@ export default function HomeScreen() {
     }).filter((group) => group.count > 0);
 
     const stale = accounts.filter(
-      (account) => account.lastVerifiedDaysAgo > STALE_AFTER_DAYS,
+      (account) => account.lastVerifiedDaysAgo >= (ledger.profile.freshnessDays || STALE_AFTER_DAYS),
     );
 
     return {
@@ -278,41 +261,37 @@ export default function HomeScreen() {
       invested: total - liquid,
       groups,
       stale,
-      trend: [...TREND_SERIES.slice(0, -1), total],
+      trend: trendFor(ledger, addDays(date, -30), date),
     };
-  }, [accounts]);
+  }, [accounts, date, ledger]);
 
   const bills = useMemo(() => {
-    const expected = BILLS_THIS_MONTH.reduce(
-      (sum, bill) => sum + bill.expected,
-      0,
-    );
-    const paid = BILLS_THIS_MONTH.reduce((sum, bill) => sum + bill.paid, 0);
-    const upcoming = BILLS_THIS_MONTH.filter(
-      (bill) => bill.status !== "paid",
-    ).sort((a, b) => a.dueInDays - b.dueInDays);
+    const items = monthlyBills(ledger, date);
+    const { expected, paid, remaining } = billTotals(items, date);
+    const upcoming = billsNeedingAttention(ledger, date).slice(0, 3).map((bill) => ({
+      ...bill, remaining: bill.remaining / 100, dueInDays: daysBetween(date, bill.due),
+      icon: "receipt-outline" as const,
+    }));
+    const resolved = items.filter(closed).length;
     return {
-      expected,
-      paid,
-      remaining: expected - paid,
-      progress: expected > 0 ? paid / expected : 0,
+      expected: expected / 100,
+      paid: paid / 100,
+      remaining: remaining / 100,
+      progress: items.length ? resolved / items.length : 0,
+      cycleCount: items.length,
+      resolved,
       upcoming,
-      setAside: expected + ANNUAL_BILLS_MONTHLY_EQUIVALENT,
+      setAside: reserveTarget(ledger, addMonths(date, 1)) / 100,
     };
-  }, []);
+  }, [ledger, date]);
 
-  const unclassifiedCount = RECENT_ACTIVITY.filter(
+  const activity = useMemo(() => project(ledger, date).movements, [ledger, date]);
+  const unclassifiedCount = activity.filter(
     (item) => item.kind === "unclassified",
   ).length;
   const money = (amount: number) =>
     masked ? HIDDEN_AMOUNT : formatKES(amount);
   const trendUp = summary.change >= 0;
-
-  function showNotice(message: string) {
-    setNotice(message);
-    if (noticeTimer.current) clearTimeout(noticeTimer.current);
-    noticeTimer.current = setTimeout(() => setNotice(null), 2200);
-  }
 
   function openAddAccount() {
     router.push("/add-account");
@@ -323,12 +302,13 @@ export default function HomeScreen() {
       openAddAccount();
       return;
     }
-    showNotice("This flow is coming in the next build");
+    if (key === "update") router.push("/update-balance");
+    if (key === "payment") router.push("/pay-bill");
+    if (key === "transfer") router.push("/transfer");
   }
 
   function handleTab(tab: NavTab) {
-    if (tab === "home") return;
-    showNotice("This section is coming in the next build");
+    if (tab !== "home") nav.navigate(tab);
   }
 
   return (
@@ -352,7 +332,7 @@ export default function HomeScreen() {
               {dateLabel}
             </Text>
 
-            <View className="ml-3 mt-safe-or-14flex-1 flex-row items-end gap-1">
+            <View className="ml-3 flex-1 flex-row items-end gap-1">
               <Text className="text-[0.8rem] text-muted">
                 {greetingFor(now)},
               </Text>
@@ -365,16 +345,16 @@ export default function HomeScreen() {
             </View>
           </View>
           <Pressable
-            onPress={() => showNotice("No new notifications")}
+            onPress={() => router.push("/reminders")}
             accessibilityRole="button"
             accessibilityLabel="Notifications"
             className="h-10 w-10 items-center justify-center rounded-full border border-[#EAECF0] bg-white active:opacity-80"
           >
             <Ionicons name="notifications-outline" size={18} color="#0A1430" />
-            <View className="absolute right-[11px] top-[10px] h-2 w-2 rounded-full border border-white bg-[#F04438]" />
+            {bills.upcoming.length || summary.stale.length ? <View className="absolute right-[11px] top-[10px] h-2 w-2 rounded-full border border-white bg-[#F04438]" /> : null}
           </Pressable>
           <Pressable
-            onPress={() => router.replace("/")}
+            onPress={() => router.push("/settings")}
             accessibilityRole="button"
             accessibilityLabel="Profile and settings"
             className="ml-2 h-10 w-10 items-center justify-center rounded-full bg-[#E6EEFF] active:opacity-80"
@@ -399,7 +379,7 @@ export default function HomeScreen() {
                 Total Tracked Funds
               </Text>
               <Pressable
-                onPress={() => setMasked((current) => !current)}
+                onPress={() => void save.run(() => dispatch({ type: "profile", updates: { masked: !masked } }))}
                 hitSlop={8}
                 accessibilityRole="button"
                 accessibilityLabel={masked ? "Show balances" : "Hide balances"}
@@ -429,7 +409,7 @@ export default function HomeScreen() {
                       color="#FFFFFF"
                     />
                     <Text className="text-[11px] font-semibold text-white">
-                      {formatPercent(summary.changePercent)}
+                      {masked ? "•••" : formatPercent(summary.changePercent)}
                     </Text>
                   </View>
                   <Text
@@ -442,12 +422,12 @@ export default function HomeScreen() {
                   </Text>
                 </View>
               </View>
-              <Sparkline
+              {!masked && accounts.length ? <Sparkline
                 id="heroTrend"
                 values={summary.trend}
                 width={92}
                 height={46}
-              />
+              /> : null}
             </View>
 
             <View
@@ -504,7 +484,7 @@ export default function HomeScreen() {
               <Pressable
                 key={account.id}
                 onPress={() =>
-                  showNotice("Balance check-in is coming in the next build")
+                  router.push({ pathname: "/update-balance", params: { accountId: account.id } })
                 }
                 className="flex-row items-center py-1 active:opacity-70"
               >
@@ -526,7 +506,7 @@ export default function HomeScreen() {
             {unclassifiedCount > 0 ? (
               <Pressable
                 onPress={() =>
-                  showNotice("Change review is coming in the next build")
+                  router.push({ pathname: "/activity", params: { initialKind: "unclassified" } })
                 }
                 className="flex-row items-center py-1 active:opacity-70"
               >
@@ -554,6 +534,7 @@ export default function HomeScreen() {
             onAction={() => handleTab("accounts")}
           />
           <View className="rounded-[20px] border border-[#EEF0F4] bg-white p-4">
+            {!summary.groups.length ? <Text className="text-xs text-muted">Add an account to start tracking your balances.</Text> : null}
             <View className="h-2.5 flex-row gap-[3px] overflow-hidden rounded-full">
               {summary.groups.map((group) => (
                 <View
@@ -609,14 +590,16 @@ export default function HomeScreen() {
               />
             </View>
             <Text className="mt-1.5 text-[10px] text-[#98A2B3]">
-              {Math.round(bills.progress * 100)}% of this month's bills paid
+              {bills.cycleCount ? `${bills.resolved} of ${bills.cycleCount} bill cycles resolved this month` : "No bill cycles this month"}
             </Text>
 
             <View className="mt-3 border-t border-[#F2F4F7]">
+              {!bills.upcoming.length ? <Text className="pt-3 text-xs text-muted">No overdue bills or bills due within seven days.</Text> : <Text className="pt-3 text-xs font-semibold text-muted">Overdue and due within seven days</Text>}
               {bills.upcoming.map((bill) => {
                 const urgent = bill.dueInDays <= 3;
                 return (
-                  <View key={bill.id} className="flex-row items-center pt-3">
+                  <Pressable key={bill.id} className="flex-row items-center pt-3" accessibilityRole="button"
+                    onPress={() => router.push({ pathname: "/bill", params: { id: bill.billId, due: bill.due } })}>
                     <View className="h-9 w-9 items-center justify-center rounded-full bg-[#F2F6FF]">
                       <Ionicons name={bill.icon} size={16} color="#0A66FF" />
                     </View>
@@ -633,7 +616,7 @@ export default function HomeScreen() {
                     </View>
                     <View className="items-end">
                       <Text className="text-[13px] font-bold text-ink">
-                        {money(bill.expected)}
+                        {money(bill.remaining)}
                       </Text>
                       <View
                         className={`mt-1 rounded-full px-2 py-0.5 ${urgent ? "bg-[#FEECEB]" : "bg-[#EEF4FF]"}`}
@@ -645,7 +628,7 @@ export default function HomeScreen() {
                         </Text>
                       </View>
                     </View>
-                  </View>
+                  </Pressable>
                 );
               })}
             </View>
@@ -665,8 +648,7 @@ export default function HomeScreen() {
                 </Text>
               </View>
               <Text className="max-w-[44%] text-right text-[10px] leading-[13px] text-[#98A2B3]">
-                Includes {formatKES(ANNUAL_BILLS_MONTHLY_EQUIVALENT)}/mo for
-                annual insurance
+                Includes equivalents for quarterly and annual bills
               </Text>
             </View>
           </View>
@@ -676,16 +658,19 @@ export default function HomeScreen() {
           <SectionHeader
             title="Recent activity"
             action="See all"
-            onAction={() => handleTab("insights")}
+            onAction={() => router.push("/activity")}
           />
           <View className="rounded-[20px] border border-[#EEF0F4] bg-white px-4 py-1">
-            {RECENT_ACTIVITY.map((item, index) => (
-              <View
+            {!activity.length ? <Text className="py-3 text-xs text-muted">Your recent activity will appear here.</Text> : null}
+            {activity.slice(0, 4).map((item, index) => (
+              <Pressable
                 key={item.id}
                 className={index > 0 ? "border-t border-[#F2F4F7]" : undefined}
+                accessibilityRole="button"
+                onPress={() => router.push({ pathname: "/activity-detail", params: { id: item.id } })}
               >
-                <ActivityRow item={item} masked={masked} />
-              </View>
+                <ActivityRow item={{ ...item, amount: item.amount / 100, detail: movementLabel(item), when: displayDate(item.date, { day: "numeric", month: "short" }) }} masked={masked} />
+              </Pressable>
             ))}
           </View>
           <Text className="mt-2 px-1 text-[10px] leading-[14px] text-[#98A2B3]">
@@ -695,25 +680,13 @@ export default function HomeScreen() {
         </View>
       </ScrollView>
 
-      {notice ? (
-        <View
-          pointerEvents="none"
-          className="absolute left-5 right-5 items-center"
-          style={{
-            bottom: bottomNavOffset(insets.bottom) + BOTTOM_NAV_HEIGHT + 14,
-          }}
-        >
-          <View className="rounded-full bg-ink px-4 py-2">
-            <Text className="text-[12px] font-medium text-white">{notice}</Text>
-          </View>
-        </View>
-      ) : null}
 
       <BottomNav
         active="home"
         onSelect={handleTab}
-        onQuickAction={openAddAccount}
+        onQuickAction={() => nav.setQuick(true)}
       />
+      <QuickActions open={nav.quick} close={() => nav.setQuick(false)} />
     </View>
   );
 }

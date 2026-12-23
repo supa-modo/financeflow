@@ -1,7 +1,8 @@
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const KENYAN_PHONE_PATTERN = /^(?:\+?254|0)(?:7|1)\d{8}$/;
 
-export const MIN_PASSWORD_LENGTH = 6;
+export const MIN_PASSWORD_LENGTH = 8;
+export const MAX_PASSWORD_LENGTH = 128;
 
 export type LoginErrors = {
   identifier?: string;
@@ -30,6 +31,8 @@ export function validateLogin(identifier: string, password: string): LoginErrors
     errors.password = "Enter your password";
   } else if (password.length < MIN_PASSWORD_LENGTH) {
     errors.password = `Password must be at least ${MIN_PASSWORD_LENGTH} characters`;
+  } else if (password.length > MAX_PASSWORD_LENGTH) {
+    errors.password = `Password must be at most ${MAX_PASSWORD_LENGTH} characters`;
   }
 
   return errors;

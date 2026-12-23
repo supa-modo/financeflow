@@ -13,6 +13,7 @@
     },
     "android": {
       "package": "com.innovasure.financeflow",
+      "allowBackup": false,
       "adaptiveIcon": {
         "backgroundColor": "#FFFFFF",
         "foregroundImage": "./assets/adaptive-icon.png"
@@ -25,6 +26,8 @@
     "plugins": [
       "expo-router",
       "expo-font",
+      "expo-notifications",
+      "expo-secure-store",
       [
         "expo-splash-screen",
         {

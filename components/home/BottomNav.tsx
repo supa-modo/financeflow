@@ -108,7 +108,7 @@ export function BottomNav({ active, onSelect, onQuickAction }: BottomNavProps) {
           <Pressable
             onPress={onQuickAction}
             accessibilityRole="button"
-            accessibilityLabel="Add account"
+            accessibilityLabel="Quick actions"
             className="h-[46px] w-[46px] items-center justify-center rounded-full bg-primary active:opacity-90"
             style={fabShadow}
           >

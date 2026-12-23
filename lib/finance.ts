@@ -22,20 +22,7 @@ export type Account = {
   note?: string;
 };
 
-export type BillStatus = "paid" | "upcoming" | "overdue";
-
-export type BillOccurrence = {
-  id: string;
-  title: string;
-  category: string;
-  icon: keyof typeof Ionicons.glyphMap;
-  expected: number;
-  paid: number;
-  dueInDays: number;
-  status: BillStatus;
-};
-
-export type ActivityKind = "money-in" | "expense" | "transfer" | "bill" | "unclassified";
+export type ActivityKind = "money-in" | "expense" | "transfer" | "bill" | "unclassified" | "investment" | "correction";
 
 export type ActivityItem = {
   id: string;
@@ -155,166 +142,9 @@ export const ACCOUNT_TYPE_ORDER: AccountType[] = [
 
 export const STALE_AFTER_DAYS = 30;
 
-export const INITIAL_ACCOUNTS: Account[] = [
-  {
-    id: "acc-mpesa",
-    name: "Main M-Pesa",
-    provider: "Safaricom M-Pesa",
-    type: "mobile-money",
-    balance: 120350,
-    previousBalance: 115350,
-    lastVerifiedDaysAgo: 0,
-    includeInTotal: true,
-  },
-  {
-    id: "acc-kcb",
-    name: "KCB Salary",
-    provider: "KCB Bank",
-    type: "bank",
-    balance: 182400,
-    previousBalance: 192400,
-    lastVerifiedDaysAgo: 1,
-    includeInTotal: true,
-  },
-  {
-    id: "acc-equity",
-    name: "Equity Savings",
-    provider: "Equity Bank",
-    type: "bank",
-    balance: 67600,
-    previousBalance: 70800,
-    lastVerifiedDaysAgo: 4,
-    includeInTotal: true,
-  },
-  {
-    id: "acc-cic",
-    name: "Emergency Fund",
-    provider: "CIC Money Market Fund",
-    type: "money-market",
-    balance: 100000,
-    previousBalance: 88900,
-    lastVerifiedDaysAgo: 7,
-    includeInTotal: true,
-  },
-  {
-    id: "acc-stima",
-    name: "Stima Deposits",
-    provider: "Stima SACCO",
-    type: "sacco",
-    balance: 45000,
-    previousBalance: 40000,
-    lastVerifiedDaysAgo: 34,
-    includeInTotal: true,
-  },
-  {
-    id: "acc-cash",
-    name: "Cash at Home",
-    provider: "Cash",
-    type: "cash",
-    balance: 15400,
-    previousBalance: 9100,
-    lastVerifiedDaysAgo: 2,
-    includeInTotal: true,
-  },
-];
-
-export const BILLS_THIS_MONTH: BillOccurrence[] = [
-  {
-    id: "bill-fibre",
-    title: "Safaricom Home Fibre",
-    category: "Internet",
-    icon: "wifi-outline",
-    expected: 2999,
-    paid: 0,
-    dueInDays: 3,
-    status: "upcoming",
-  },
-  {
-    id: "bill-kplc",
-    title: "KPLC Electricity",
-    category: "Electricity · estimate",
-    icon: "flash-outline",
-    expected: 2500,
-    paid: 0,
-    dueInDays: 8,
-    status: "upcoming",
-  },
-  {
-    id: "bill-water",
-    title: "Nairobi Water",
-    category: "Water",
-    icon: "water-outline",
-    expected: 850,
-    paid: 0,
-    dueInDays: 12,
-    status: "upcoming",
-  },
-  {
-    id: "bill-rent",
-    title: "Rent",
-    category: "Housing",
-    icon: "home-outline",
-    expected: 15000,
-    paid: 15000,
-    dueInDays: -26,
-    status: "paid",
-  },
-  {
-    id: "bill-netflix",
-    title: "Netflix",
-    category: "Streaming",
-    icon: "tv-outline",
-    expected: 1100,
-    paid: 1100,
-    dueInDays: -12,
-    status: "paid",
-  },
-];
-
-/** Annual bills folded into a monthly set-aside amount (annual / 12). */
-export const ANNUAL_BILLS_MONTHLY_EQUIVALENT = 24000 / 12;
-
-export const RECENT_ACTIVITY: ActivityItem[] = [
-  {
-    id: "act-1",
-    title: "M-Pesa balance updated",
-    detail: "Money in · Side income",
-    amount: 5000,
-    kind: "money-in",
-    when: "Today, 8:24 AM",
-  },
-  {
-    id: "act-2",
-    title: "KCB Salary → Emergency Fund",
-    detail: "Transfer · total unchanged",
-    amount: 10000,
-    kind: "transfer",
-    when: "Yesterday, 6:18 PM",
-  },
-  {
-    id: "act-3",
-    title: "Equity Savings changed",
-    detail: "Unclassified · needs review",
-    amount: -3200,
-    kind: "unclassified",
-    when: "Tue, 10:14 AM",
-  },
-  {
-    id: "act-4",
-    title: "KPLC Electricity",
-    detail: "Bill payment · from M-Pesa",
-    amount: -2150,
-    kind: "bill",
-    when: "Mon, 7:02 PM",
-  },
-];
-
-/** Dummy month-end totals used for the trend sparkline. */
-export const TREND_SERIES = [402000, 415500, 409800, 431200, 446900, 452300, 468100, 476400, 515550, 530750];
-
 export function formatKES(amount: number, options: { signed?: boolean } = {}): string {
-  const rounded = Math.round(Math.abs(amount));
-  const grouped = String(rounded).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  const rounded = Math.round(Math.abs(amount) * 100) / 100;
+  const grouped = rounded.toFixed(Number.isInteger(rounded) ? 0 : 2).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
   const sign = amount < 0 ? "-" : options.signed && amount > 0 ? "+" : "";
   return `${sign}KES ${grouped}`;
 }
@@ -337,16 +167,10 @@ export function dueLabel(days: number): string {
   return `In ${days} days`;
 }
 
-export function parseAmount(input: string): number | null {
-  const cleaned = input.replace(/[,\s]/g, "");
-  if (cleaned === "" || !/^\d+(\.\d{0,2})?$/.test(cleaned)) return null;
-  return Number(cleaned);
-}
-
 export function formatAmountInput(input: string): string {
-  const cleaned = input.replace(/[^\d.]/g, "");
-  const [whole = "", ...rest] = cleaned.split(".");
-  const decimals = rest.join("").slice(0, 2);
+  const cleaned = input.trim().replace(/,/g, "");
+  if (!/^\d*(?:\.\d{0,2})?$/.test(cleaned)) return input;
+  const [whole = "", decimals] = cleaned.split(".");
   const grouped = whole.replace(/^0+(?=\d)/, "").replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-  return cleaned.includes(".") ? `${grouped}.${decimals}` : grouped;
+  return decimals === undefined ? grouped : `${grouped || "0"}.${decimals}`;
 }
