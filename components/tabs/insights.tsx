@@ -6,14 +6,14 @@ import { addMonths, displayDate, monthStart } from "../../lib/calendar";
 import { percent } from "../../lib/finance";
 import { balanceSeries, sampleDates } from "../../lib/ledger";
 import { cashFlow, monthEnd, movementsBetween, recentCashFlow, spendingByCategory, spendingByPlace } from "../../lib/plan";
-import { colors, gutter } from "../../lib/theme";
+import { colors } from "../../lib/theme";
 import { firstDay, monthName, rangeStart, ranges, type Range } from "../../lib/view";
 import { PairBars } from "../charts/bars";
 import { Donut, toSlices } from "../charts/donut";
 import { LineChart } from "../charts/line";
 import { CategoryMark } from "../marks";
 import { MonthSwitch } from "../month";
-import { Bar, Card, Empty, IconTile, Press, Rise, Row, Section, Segments, T } from "../ui/kit";
+import { Bar, Card, Empty, IconTile, Press, Row, Section, Segments, T } from "../ui/kit";
 import { TabPage, useMoney } from "../ui/screen";
 
 export function InsightsTab() {
@@ -42,13 +42,16 @@ export function InsightsTab() {
   const current = monthStart(date) === month;
   const openCategory = (category: string) => router.push({ pathname: "/activity", params: { month, category } });
 
-  return <TabPage title="Insights" right={<MonthSwitch month={month} onChange={setMonth} max={date} />}>
+  return <TabPage title="Insights" right={<MonthSwitch onDark month={month} onChange={setMonth} max={date} />}
+    hero={ledger.entries.length ? <>
+      <T v="label" color="rgba(255,255,255,0.8)">{current ? "Net so far in " + monthName(month, false) : (flow.net < 0 ? "Overspent in " : "Kept in ") + monthName(month, false)}</T>
+      <T v="display" num color={colors.white} numberOfLines={1} fit={18} style={{ marginTop: 2 }}>{money(current ? flow.net : Math.abs(flow.net))}</T>
+    </> : undefined}
+    float={ledger.entries.length ? <View style={{ flexDirection: "row", paddingVertical: 15 }}>
+      {([["Money in", flow.income, colors.success], ["Money out", flow.spending, colors.ink]] as const).map(([label, value, color], index) => <View key={label} style={{ flex: 1, paddingHorizontal: 16, borderLeftWidth: index ? 1 : 0, borderLeftColor: colors.line }}><T v="meta">{label}</T><T v="heading" num color={color} numberOfLines={1} fit={14} style={{ marginTop: 2 }}>{money(value)}</T></View>)}
+    </View> : undefined}>
     {!ledger.entries.length ? <Section index={0}><Card><Empty icon="pie-chart-outline" title="Nothing to show yet" detail="Charts appear once you have accounts and activity." /></Card></Section> : <>
-      <Rise index={0} style={{ flexDirection: "row", gap: 10, paddingHorizontal: gutter, marginTop: 6 }}>
-        {([["In", flow.income, colors.success], ["Out", flow.spending, colors.ink], current ? ["Net so far", flow.net, colors.ink] : [flow.net < 0 ? "Overspent" : "Kept", Math.abs(flow.net), flow.net < 0 ? colors.danger : colors.ink]] as [string, number, string][]).map(([label, value, color]) =>
-          <Card key={label} style={{ flex: 1, padding: 12 }}><T v="meta">{label}</T><T v="row" num bold color={color} numberOfLines={1} fit={10} style={{ marginTop: 2 }}>{money(value)}</T></Card>)}
-      </Rise>
-      {flow.spending || flow.income ? <Section index={1} style={{ marginTop: 10 }}><Card padded style={{ paddingVertical: 13 }}>
+      {flow.spending || flow.income ? <Section index={1} style={{ marginTop: 18 }}><Card padded style={{ paddingVertical: 13 }}>
         <T v="label" style={{ lineHeight: 20 }}>{hidden ? "Amounts are hidden." : [
           saved === null || (current && saved < 0) ? "" : saved >= 0 ? `You kept ${percent(saved)} of what came in.` : "You spent more than came in.",
           change === null || current ? "" : `Spending was ${percent(Math.abs(change))} ${change < 0 ? "lower" : "higher"} than in ${monthName(before.month, false)}.`,

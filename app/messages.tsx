@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { Linking, View } from "react-native";
 import { useRouter } from "expo-router";
+import { isRunningInExpoGo } from "expo";
 import { randomUUID } from "expo-crypto";
 import { AccountMark, ProviderMark } from "../components/marks";
 import { AmountField, Button, Card, Chip, Empty, IconTile, Notice, Picker, Row, Section, T, Toggle } from "../components/ui/kit";
@@ -53,7 +54,7 @@ export default function Messages() {
     router.dismissTo("/home");
   });
 
-  if (!smsSupported) return <Page title="Messages"><Section><Card><Empty icon="chatbubble-ellipses-outline" title="Not available here" detail="Reading messages works in the FinanceFlow app installed on an Android phone. You can still add everything yourself." /></Card></Section></Page>;
+  if (!smsSupported) return <Page title="Messages"><Section><Card><Empty icon="chatbubble-ellipses-outline" title="Not available here" detail={isRunningInExpoGo() ? "Expo Go cannot read messages. This starts working once FinanceFlow is installed as its own app. Until then, add activity yourself." : "Reading messages works in the FinanceFlow app installed on an Android phone. You can still add everything yourself."} /></Card></Section></Page>;
 
   if (access !== "granted") return <Page title="Messages" error={save.error} footer={access === "blocked" ? <Button label="Open phone settings" onPress={() => { expectToLeave(); void Linking.openSettings(); }} /> : <Button label="Allow access to messages" busy={save.busy} onPress={() => void allow()} />}>
     <Section style={{ marginTop: 6, gap: 16 }}>

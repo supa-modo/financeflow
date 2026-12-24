@@ -4,7 +4,7 @@ import { FONT_KEYS } from "../constants/typography";
 
 /** Blue is for actions and the balance card. Green, amber and red mark real states and always sit beside a word. */
 export const colors = {
-  primary: "#0B5FF0", primaryDark: "#0A47C2", primaryTint: "#EBF2FF", primarySoft: "#F4F8FF",
+  primary: "#0B5FF0", primaryDark: "#0A47C2", primaryTint: "#EBF2FF", hero: "#0A47C2", primarySoft: "#F4F8FF",
   ink: "#0A1430", body: "#2B364D", muted: "#5E6778", faint: "#8A94A6", chevron: "#B6BDC9",
   canvas: "#F5F7FA", white: "#FFFFFF", fill: "#F1F3F7", line: "#E9ECF1", lineStrong: "#D3D9E3",
   success: "#067647", successTint: "#E7F8EF", warning: "#935008", warningTint: "#FFF5E5", danger: "#B42318", dangerTint: "#FEF1F0",

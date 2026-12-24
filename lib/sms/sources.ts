@@ -24,10 +24,11 @@ export const SOURCES: Source[] = [
   { key: "stanchart", label: "Standard Chartered", type: "bank", senders: ["StanChart", "StanChartKE", "SC Kenya"], words: /standard chartered|stanchart/i },
   { key: "dtb", label: "DTB", type: "bank", senders: ["DTB", "DTBKenya", "DTB Bank"], words: /\bdtb\b|diamond trust/i },
   { key: "family", label: "Family Bank", type: "bank", senders: ["FamilyBank", "Family Bank", "PesaPap"], words: /family bank/i },
-  { key: "cic", label: "CIC Money Market Fund", type: "money-market", senders: ["CIC", "CICGroup", "CICAsset", "CIC_AM"], words: /\bcic\b/i },
+  { key: "cic", label: "CIC Invest", type: "money-market", senders: ["CIC", "CICGroup", "CICAsset", "CIC_AM"], words: /\bcic\b/i },
   { key: "sanlam", label: "Sanlam Money Market Fund", type: "money-market", senders: ["Sanlam", "SanlamInv", "SanlamKE"], words: /\bsanlam\b/i },
-  { key: "etica", label: "Etica Money Market Fund", type: "money-market", senders: ["Etica", "EticaCap", "EticaCapital"], words: /\betica\b/i },
-  { key: "britam", label: "Britam Money Market Fund", type: "money-market", senders: ["Britam", "BritamAM"], words: /\bbritam\b/i },
+  { key: "etica", label: "Etica Capital", type: "money-market", senders: ["Etica", "EticaCap", "EticaCapital"], words: /\betica\b/i },
+  { key: "britam", label: "Britam", type: "money-market", senders: ["Britam", "BritamAM"], words: /\bbritam\b/i },
+  { key: "mzima", label: "Mzima SACCO", type: "sacco", senders: ["Mzima", "MzimaSacco", "Mzima_Sacco"], words: /\bmzima\b/i },
   { key: "stima", label: "Stima SACCO", type: "sacco", senders: ["StimaSacco", "Stima Sacco", "StimaDT"], words: /stima (?:dt )?sacco/i },
 ];
 

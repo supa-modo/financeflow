@@ -11,6 +11,9 @@ export const toBase64 = (bytes: Uint8Array) => {
 };
 export const fromBase64 = (text: string) => Uint8Array.from(atob(text), (char) => char.charCodeAt(0));
 
+/** Whether password checks can use full strength without a long wait. */
+export const fastDerive = true;
+
 export const randomKey = (bytes: number) => toBase64(globalThis.crypto.getRandomValues(new Uint8Array(bytes)));
 
 export async function derive(password: string, salt: string, rounds: number) {

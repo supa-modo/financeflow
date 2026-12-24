@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { createContext, use, useState } from "react";
 import {
   ActivityIndicator, Platform, Pressable, StyleSheet, Text as RNText, TextInput, View,
   type PressableProps, type StyleProp, type TextInputProps, type TextProps, type TextStyle, type ViewStyle,
@@ -43,8 +43,11 @@ export function Rise({ index = 0, children, style }: { index?: number; children:
   return <Animated.View style={style} entering={FadeInDown.duration(300).delay(Math.min(index, 6) * 35).easing(Easing.out(Easing.cubic)).withInitialValues({ transform: [{ translateY: 12 }] })}>{children}</Animated.View>;
 }
 
+/** True inside a white page body, where cards are outlined because a shadow alone would not show. */
+export const OnWhite = createContext(false);
+
 export const Card = ({ children, style, padded }: { children: React.ReactNode; style?: StyleProp<ViewStyle>; padded?: boolean }) =>
-  <View style={[styles.card, padded && { padding: 16 }, style]}>{children}</View>;
+  <View style={[styles.card, use(OnWhite) && styles.outlined, padded && { padding: 16 }, style]}>{children}</View>;
 
 export function Section({ title, action, onAction, children, index, style }: {
   title?: string; action?: string; onAction?: () => void; children: React.ReactNode; index?: number; style?: StyleProp<ViewStyle>;
@@ -217,6 +220,7 @@ const web = Platform.OS === "web" ? ({ outlineStyle: "none" } as unknown as Text
 const styles = StyleSheet.create({
   metrics: Platform.OS === "android" ? { includeFontPadding: false } : {},
   card: { backgroundColor: colors.white, borderRadius: radius.lg, overflow: "hidden", ...cardShadow },
+  outlined: { borderWidth: 1, borderColor: colors.line, boxShadow: "0 2px 10px rgba(10,20,48,0.035)" },
   sectionHead: { flexDirection: "row", alignItems: "center", marginBottom: 10, minHeight: 24 },
   row: { flexDirection: "row", alignItems: "center", gap: 12, paddingLeft: 14 },
   rowBody: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 10, minHeight: 62, paddingVertical: 10, paddingRight: 14 },

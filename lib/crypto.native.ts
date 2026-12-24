@@ -16,6 +16,9 @@ export const fromBase64 = (text: string) => {
   for (let i = 0; i < raw.length; i += 1) bytes[i] = raw.charCodeAt(i);
   return bytes;
 };
+/** False in Expo Go, where a full-strength password check would take a minute or more. */
+export const fastDerive = device !== null;
+
 export const randomKey = (bytes: number) => toBase64(getRandomBytes(bytes));
 
 export async function derive(password: string, salt: string, rounds: number) {

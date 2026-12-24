@@ -4,7 +4,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { MovementMark } from "../components/marks";
 import { CategorySheet } from "../components/pickers";
 import { Button, Card, Empty, Row, Section, T } from "../components/ui/kit";
-import { Page, useMoney } from "../components/ui/screen";
+import { DetailPage, Page, useMoney } from "../components/ui/screen";
 import { Confirm, OptionSheet } from "../components/ui/sheet";
 import { AccountMark } from "../components/marks";
 import { useAppStore } from "../lib/AppStore";
@@ -46,14 +46,13 @@ export default function EntryPage() {
     ...(entry.ref || (entry.type === "payment" && entry.reference) ? [{ title: "Reference", value: entry.ref || (entry.type === "payment" ? entry.reference : "") }] : []),
     { title: "Added", value: entry.sms ? "From a message" : "By you" },
   ];
-  return <Page title="Transaction">
-    <View style={{ alignItems: "center", paddingVertical: 20, gap: 4, paddingHorizontal: 24 }}>
-      <MovementMark item={item} size={56} />
-      <T v="heading" center style={{ marginTop: 10 }}>{item.snapshotId ? "Balance update" : item.title}</T>
-      <T v="display" num color={item.kind !== "transfer" && shown > 0 ? colors.success : colors.ink}>{money(shown, { sign: item.kind !== "transfer" })}</T>
-      <T v="meta">{item.kind === "transfer" ? "Between your accounts" : item.kind === "bill" ? "Bill payment" : classificationNames[item.kind]}</T>
-    </View>
-    <Section style={{ marginTop: 4 }}><Card>
+  return <DetailPage title="Transaction" hero={<View style={{ alignItems: "center", paddingBottom: 8, gap: 4 }}>
+      <View style={{ borderRadius: 30, backgroundColor: "#FFFFFF" }}><MovementMark item={item} size={56} /></View>
+      <T v="heading" center color="#FFFFFF" style={{ marginTop: 10 }}>{item.snapshotId ? "Balance update" : item.title}</T>
+      <T v="display" num color="#FFFFFF">{money(shown, { sign: item.kind !== "transfer" })}</T>
+      <T v="meta" color="rgba(255,255,255,0.8)">{item.kind === "transfer" ? "Between your accounts" : item.kind === "bill" ? "Bill payment" : classificationNames[item.kind]}</T>
+    </View>}>
+    <Section style={{ marginTop: 20 }}><Card>
       {item.kind === "transfer" ? null : <Row title="Category" value={movementType(item)} valueColor={!item.category && sortable ? colors.warning : undefined} chevron={sortable} onPress={sortable ? () => setSorting(true) : undefined} />}
       {[entry.accountId, ...(entry.type === "transfer" ? [entry.toId] : [])].map((accountId, index) => { const found = account(accountId); return found ? <Row key={accountId} left={<AccountMark account={found} size={34} />} title={found.name} detail={entry.type === "transfer" ? (index ? "To" : "From") : "Account"} chevron onPress={() => router.push({ pathname: "/account", params: { id: accountId } })} /> : null; })}
       {details.map((detail, index) => <Row key={detail.title} title={detail.title} value={detail.value} last={index === details.length - 1 && !item.note} />)}
@@ -71,5 +70,5 @@ export default function EntryPage() {
     <Confirm open={removing} title="Remove this?" danger action="Remove" onClose={() => setRemoving(false)}
       message={item.snapshotId ? "The whole balance update goes, and the account returns to the balance worked out from its activity." : "The account balance changes as if this never happened." + (entry.sms ? " It will not be added again from your messages." : "")}
       onConfirm={async () => { await dispatch({ type: "void-entry", entryId: entry.id }); router.back(); toast("Removed"); }} />
-  </Page>;
+  </DetailPage>;
 }

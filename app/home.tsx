@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { BackHandler, Platform, StyleSheet, View } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
+import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AccountsTab } from "../components/tabs/accounts";
 import { HomeTab } from "../components/tabs/home";
@@ -50,7 +51,8 @@ export default function Home() {
       <T v="tag" color={active ? colors.primary : colors.faint} style={{ fontSize: 10.5, fontFamily: active ? font.semibold : font.medium }}>{label}</T>
     </Press>;
   };
-  return <View style={{ flex: 1, backgroundColor: colors.canvas }}>
+  return <View style={{ flex: 1, backgroundColor: colors.white }}>
+    <StatusBar style="light" />
     <View style={{ flex: 1 }}>
       {TABS.map(({ key, screen: Screen }) => key === tab || visited.includes(key) ? <View key={key} style={{ flex: 1, display: key === tab ? "flex" : "none" }}
         accessibilityElementsHidden={key !== tab} importantForAccessibility={key === tab ? "auto" : "no-hide-descendants"}><Screen /></View> : null)}

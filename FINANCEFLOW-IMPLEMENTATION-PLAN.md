@@ -9,6 +9,7 @@ A personal money tracker for one person, on one Android phone, with no server. F
 - **Messages do the typing, you stay in charge.** With permission, the app reads SMS from known money senders when it opens and while it is open. It does not read them while closed. Anything it is unsure about waits under "Messages to check". Everything can also be entered by hand.
 - **Balances cannot go below zero.** Overdrafts and loans, including Fuliza, are not tracked as debts yet.
 - **Backups are one encrypted file.** It carries the profile, sign-in, accounts, logos, activity, bills, budgets, income plan, goals and rules. It opens with the password chosen for it. Nobody can recover a forgotten password.
+- **Look.** The main pages are blue from behind the status bar, with a white rounded body, like the Clin-Grow detail pages.
 - **Colours and logos.** Providers get a coloured monogram. You can upload a real logo for any account.
 
 ## What the app does
@@ -30,27 +31,41 @@ A personal money tracker for one person, on one Android phone, with no server. F
 | Ledger, message reading and planning rules | `npm test` | 43 tests pass |
 | Every feature, in a browser at phone size with invented data | `npm run web`, then `npm run test:browser` | 4 walkthroughs pass |
 | Backup restored on another device | Browser walkthrough, using a second empty browser | Passes in the browser, not yet between phones |
-| Android build, including the message reader's native code | See below | Not built yet |
+| Expo Go on the S21 | See below | Not tested yet |
+| Android build, including the message reader's native code | EAS | Not built yet |
 | Real SMS, fingerprint, notifications, photo picker, file sharing, speed | On the S21 | Not tested yet |
 
 The message formats come from invented examples, not from real messages, so expect some banks to need adjusting. Never put real messages, balances or backups in this repository: it is public.
 
-## Build and install on the S21
+## Run on the S21 with Expo Go
 
-Needs the Android SDK (platform 37, build tools 37, CMake and NDK 27.1) and JDK 17. In PowerShell, from this folder:
+1. Install Expo Go from the Play Store. It must support SDK 58.
+2. Put the phone and the computer on the same Wi-Fi.
+3. In PowerShell, from this folder:
 
 ```powershell
-$env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
-npx expo prebuild --platform android
-cd android
-.\gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a
+npx expo start
 ```
 
-The app is written to `android\app\build\outputs\apk\release\app-release.apk`. With USB debugging on, `adb install -r` installs it and keeps the existing data. Make a backup before every update.
+4. Scan the QR code with Expo Go. If the phone cannot connect, use `npx expo start --tunnel`.
+
+Everything works there except the parts that need our own Android code:
+
+| In Expo Go | In the installed app |
+| --- | --- |
+| Cannot read messages. Enter activity by hand | Reads M-Pesa and bank messages |
+| A lighter password check, and backups take a few seconds | Full-strength checks. A profile from Expo Go is strengthened at its first unlock |
+| Data belongs to Expo Go | Data belongs to FinanceFlow. Use a backup to move it across |
+
+Expo Go suits trying the app out. Keep real records for the installed app.
+
+## Build with EAS, later
+
+EAS builds the installable app, including the message reader. Nothing is set up for it yet.
 
 Android may hold back SMS access for apps installed outside the Play Store. If the permission is greyed out, open App info for FinanceFlow, tap the three dots, choose "Allow restricted settings", then allow SMS under Permissions. Google Play Protect may also warn about, or block, apps from outside the store that ask for SMS.
 
-## First run on the phone
+## First run of the installed app
 
 1. Create the profile, turn on the fingerprint, lock and unlock.
 2. Connect messages. Compare each account's balance with the real one.
