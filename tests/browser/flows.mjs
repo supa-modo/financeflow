@@ -10,7 +10,7 @@ const spoken = (date) => new Date(date + "T00:00:00Z").toLocaleDateString("en-KE
 
 async function join(app) {
   await app.open("/");
-  await app.see("Create my profile", 90_000);
+  await app.see("Create my profile", 40_000);
   await pause(1300);
   await app.tap("Create my profile");
   await app.type("Your name", "Sample Person"); await app.type("Email or phone", "sample@example.test");
@@ -62,7 +62,7 @@ export async function money(app, { logo }) {
   await join(app);
   await account(app, { kind: "Bank", provider: "KCB Bank", name: "Salary account", balance: "50,000" });
   await account(app, { kind: "Mobile money", provider: "M-Pesa", name: "My M-Pesa", balance: "5000" });
-  await account(app, { kind: "Money market", provider: "CIC Money Market Fund", name: "Emergency MMF", balance: "120000.50" });
+  await account(app, { kind: "Money market", provider: "CIC Invest", name: "Emergency MMF", balance: "120000.50" });
   await app.see("175,000.50");
   await app.tap("Spend", true); await app.type("Amount", "1250"); await choose(app, "Paid from", "My M-Pesa"); await choose(app, "Category", "Groceries"); await app.type("Paid to", "Corner Shop"); await app.shot("money-1-spend");
   await app.tap("Save", true); await app.see("Spending saved"); await app.see("173,750.50");

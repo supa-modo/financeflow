@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { BackHandler, KeyboardAvoidingView, Platform, ScrollView, View } from "react-native";
+import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAppStore } from "../../lib/AppStore";
 import { biometricsReady } from "../../lib/biometrics";
@@ -28,6 +29,7 @@ export function LockScreen() {
   const submit = () => save.run(() => unlock(password));
   const go = (to: typeof view) => { save.clear(); setView(to); };
   return <KeyboardAvoidingView accessibilityViewIsModal style={{ position: "absolute", inset: 0, backgroundColor: colors.canvas }} behavior={Platform.OS === "web" ? undefined : "padding"}>
+    <StatusBar style="dark" />
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, justifyContent: "center", width: "100%", maxWidth: 420, alignSelf: "center", paddingHorizontal: 24, paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24, gap: 16 }}>
       {view === "unlock" ? <>
         <View style={{ alignItems: "center", gap: 4, marginBottom: 10 }}><Avatar size={76} /><T v="title" center style={{ marginTop: 12 }}>Welcome back, {ledger.profile.name.split(" ")[0]}</T><T center>Enter your password to open FinanceFlow.</T></View>

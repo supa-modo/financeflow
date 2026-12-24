@@ -17,7 +17,7 @@ import { LineChart } from "../charts/line";
 import { Avatar } from "../marks";
 import { BillRow, MovementRow } from "../rows";
 import { Bar, Button, Card, Empty, Icon, IconButton, IconTile, Press, Rise, Row, Section, Segments, T, type IconName } from "../ui/kit";
-import { Hero, TabPage, useMoney } from "../ui/screen";
+import { QuickActions, TabPage, useMoney } from "../ui/screen";
 
 function greeting() {
   const hour = (new Date().getUTCHours() + 3) % 24;
@@ -67,21 +67,18 @@ export function HomeTab() {
   if (profile.smsEnabled && (access === "denied" || access === "blocked")) tasks.push({ key: "sms", icon: "chatbubble-outline", title: "Messages are off", detail: "Allow SMS so accounts update themselves", go: () => router.push("/messages") });
   if (ledger.entries.length > 20 && (backupAge === null || backupAge > 30)) tasks.push({ key: "backup", icon: "cloud-download-outline", title: "Back up your data", detail: backupAge === null ? "You have no backup yet" : `Last backup ${backupAge} days ago`, go: () => router.push("/backup") });
 
-  const header = <View style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingLeft: gutter, paddingRight: 10, minHeight: 60 }}>
+  const header = <View style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingLeft: gutter, paddingRight: 10, height: 56 }}>
     <Press accessibilityLabel="Open profile" onPress={() => router.push("/profile")}><Avatar size={40} /></Press>
-    <View style={{ flex: 1, minWidth: 0 }}><T v="meta">{greeting()}</T><T v="heading" numberOfLines={1}>{profile.name}</T></View>
-    <IconButton name={hidden ? "eye-off-outline" : "eye-outline"} label={hidden ? "Show amounts" : "Hide amounts"} onPress={() => void dispatch({ type: "profile", updates: { masked: !hidden } })} />
-    <IconButton name="search-outline" label="Search activity" onPress={() => router.push("/activity")} />
-    <IconButton name="settings-outline" label="Settings" onPress={() => router.push("/settings")} />
+    <View style={{ flex: 1, minWidth: 0 }}><T v="meta" color="rgba(255,255,255,0.78)">{greeting()}</T><T v="heading" color={colors.white} numberOfLines={1}>{profile.name}</T></View>
+    <IconButton name={hidden ? "eye-off-outline" : "eye-outline"} label={hidden ? "Show amounts" : "Hide amounts"} color={colors.white} onPress={() => void dispatch({ type: "profile", updates: { masked: !hidden } })} />
+    <IconButton name="search-outline" label="Search activity" color={colors.white} onPress={() => router.push("/activity")} />
+    <IconButton name="settings-outline" label="Settings" color={colors.white} onPress={() => router.push("/settings")} />
   </View>;
 
-  if (!accounts.length) return <TabPage header={header}>
-    <Section index={0} style={{ marginTop: 8 }}>
-      <Hero>
+  if (!accounts.length) return <TabPage header={header} hero={<>
         <T v="title" color={colors.white}>Let’s find your money</T>
         <T color="rgba(255,255,255,0.85)" style={{ marginTop: 6 }}>Add the places where you keep money. FinanceFlow then shows your full balance, where it goes, and which bills are coming.</T>
-      </Hero>
-    </Section>
+      </>}>
     <Section title="Start here" index={1}>
       <Card>
         {smsSupported ? <Row icon="chatbubble-ellipses-outline" title="Set up from my messages" detail="Finds M-Pesa and bank accounts by itself" chevron onPress={() => router.push("/messages")} /> : null}
@@ -91,9 +88,9 @@ export function HomeTab() {
     </Section>
   </TabPage>;
 
-  return <TabPage header={header}>
-    <Section index={0} style={{ marginTop: 4 }}>
-      <Hero>
+  return <TabPage header={header} float={<QuickActions items={[["Spend", "arrow-up", () => router.push({ pathname: "/record", params: { kind: "out" } })], ["Receive", "arrow-down", () => router.push({ pathname: "/record", params: { kind: "in" } })],
+      ["Transfer", "swap-horizontal", () => router.push({ pathname: "/record", params: { kind: "move" } })], ["Update", "refresh", () => router.push("/check-in")]]} />}
+    hero={<>
         <T v="label" color="rgba(255,255,255,0.8)">{spot === null ? "Total balance" : displayDate(chart.dates[spot]!)}</T>
         <T v="display" num color={colors.white} numberOfLines={1} fit={18} style={{ marginTop: 2 }}>{money(spot === null ? total : chart.values[spot]!)}</T>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 4, marginBottom: 14 }}>
@@ -103,10 +100,8 @@ export function HomeTab() {
         <LineChart onDark axis={false} height={92} dates={chart.dates} values={chart.values} hidden={hidden} format={money} onScrub={setSpot}
           summary={hidden ? "Balance over time" : `Balance went from ${money(chart.values[0]!)} to ${money(total)}`} />
         <View style={{ marginTop: 12 }}><Segments onDark items={[...ranges]} value={range} onChange={setRange} /></View>
-      </Hero>
-    </Section>
-
-    <Rise index={1} style={{ flexDirection: "row", gap: 10, paddingHorizontal: gutter, marginTop: 12 }}>
+      </>}>
+    <Rise index={1} style={{ flexDirection: "row", gap: 10, paddingHorizontal: gutter, marginTop: 18 }}>
       {([["Money in", flow.income, "arrow-down", "#12A150", "in"], ["Money out", flow.spending, "arrow-up", "#1668E3", "out"]] as const).map(([label, value, icon, color, kind]) =>
         <Press key={kind} dim={0.8} accessibilityLabel={`${label} in ${monthName(date, false)}, ${money(value)}`} onPress={() => router.push({ pathname: "/activity", params: { kind, month: date } })} style={{ flex: 1 }}>
           <Card padded style={{ padding: 13 }}>
@@ -115,12 +110,6 @@ export function HomeTab() {
             <T v="tag" style={{ marginTop: 1 }}>{monthName(date, false)} so far</T>
           </Card>
         </Press>)}
-    </Rise>
-
-    <Rise index={2} style={{ flexDirection: "row", paddingHorizontal: gutter - 6, marginTop: 16 }}>
-      {([["Spend", "arrow-up", () => router.push({ pathname: "/record", params: { kind: "out" } })], ["Receive", "arrow-down", () => router.push({ pathname: "/record", params: { kind: "in" } })],
-        ["Transfer", "swap-horizontal", () => router.push({ pathname: "/record", params: { kind: "move" } })], ["Update", "refresh", () => router.push("/check-in")]] as [string, IconName, () => void][]).map(([label, icon, go]) =>
-        <Press key={label} haptic onPress={go} style={{ flex: 1, alignItems: "center", gap: 6 }}><IconTile name={icon} size={46} /><T v="tag" color={colors.body}>{label}</T></Press>)}
     </Rise>
 
     {tasks.length ? <Section title="For you to do" index={3}><Card>{tasks.map((task, index) =>

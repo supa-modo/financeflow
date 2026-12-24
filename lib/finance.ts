@@ -16,10 +16,10 @@ type AccountTypeMeta = {
 export const ACCOUNT_TYPES: Record<AccountType, AccountTypeMeta> = {
   "mobile-money": { label: "Mobile money", icon: "phone-portrait-outline", color: "#12A150", tint: "#E7F8EF", liquid: true, providers: ["M-Pesa", "Airtel Money", "T-Kash"] },
   bank: { label: "Bank", icon: "business-outline", color: "#1668E3", tint: "#EBF2FF", liquid: true,
-    providers: ["KCB Bank", "Equity Bank", "Co-operative Bank", "NCBA Bank", "Absa Bank Kenya", "I&M Bank", "Stanbic Bank", "Standard Chartered", "DTB", "Family Bank", "M-Shwari", "KCB M-Pesa"] },
+    providers: ["KCB Bank", "I&M Bank", "Co-operative Bank", "NCBA Bank", "Equity Bank", "Absa Bank Kenya", "Stanbic Bank", "Standard Chartered", "DTB", "Family Bank", "M-Shwari", "KCB M-Pesa"] },
   "money-market": { label: "Money market", icon: "bar-chart-outline", color: "#8B5CF6", tint: "#F2EDFE", liquid: false,
-    providers: ["CIC Money Market Fund", "Sanlam Money Market Fund", "Etica Money Market Fund", "Britam Money Market Fund", "Old Mutual Money Market Fund", "Cytonn Money Market Fund", "Ziidi"] },
-  sacco: { label: "SACCO", icon: "people-outline", color: "#DB2777", tint: "#FDECF4", liquid: false, providers: ["Stima SACCO", "Mwalimu National SACCO", "Kenya Police SACCO", "Unaitas SACCO"] },
+    providers: ["Etica Capital", "CIC Invest", "Britam", "NCBA Money Market Fund", "Sanlam Money Market Fund", "Old Mutual Money Market Fund", "Cytonn Money Market Fund", "Ziidi"] },
+  sacco: { label: "SACCO", icon: "people-outline", color: "#DB2777", tint: "#FDECF4", liquid: false, providers: ["Mzima SACCO", "Stima SACCO", "Mwalimu National SACCO", "Kenya Police SACCO", "Unaitas SACCO"] },
   cash: { label: "Cash", icon: "wallet-outline", color: "#EA7317", tint: "#FEF1E6", liquid: true, providers: [] },
   investment: { label: "Investment", icon: "trending-up-outline", color: "#0891B2", tint: "#E5F6FA", liquid: false, providers: ["NSE Stocks (CDS)", "Treasury Bills", "Treasury Bonds", "Unit Trust"] },
   "fixed-deposit": { label: "Fixed deposit", icon: "lock-closed-outline", color: "#B7860B", tint: "#FBF4E0", liquid: false, providers: ["KCB Bank", "Equity Bank", "Co-operative Bank", "NCBA Bank"] },

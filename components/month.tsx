@@ -5,11 +5,12 @@ import { monthName } from "../lib/view";
 import { colors } from "../lib/theme";
 import { Icon, Press, T } from "./ui/kit";
 
-export function MonthSwitch({ month, onChange, max }: { month: string; onChange: (month: string) => void; max?: string }) {
-  const arrow = { width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center", backgroundColor: colors.white } as const;
+export function MonthSwitch({ month, onChange, max, onDark }: { month: string; onChange: (month: string) => void; max?: string; onDark?: boolean }) {
+  const arrow = { width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center", backgroundColor: onDark ? "rgba(255,255,255,0.14)" : colors.white } as const;
+  const ink = onDark ? colors.white : colors.ink;
   return <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-    <Press haptic accessibilityLabel="Previous month" style={arrow} onPress={() => onChange(addMonths(month, -1))}><Icon name="chevron-back" size={16} /></Press>
-    <T v="label" bold center style={{ minWidth: 92 }}>{monthName(month)}</T>
-    <Press haptic accessibilityLabel="Next month" style={arrow} disabled={Boolean(max && addMonths(month, 1) > monthStart(max))} onPress={() => onChange(addMonths(month, 1))}><Icon name="chevron-forward" size={16} /></Press>
+    <Press haptic accessibilityLabel="Previous month" style={arrow} onPress={() => onChange(addMonths(month, -1))}><Icon name="chevron-back" size={16} color={ink} /></Press>
+    <T v="label" bold center color={ink} style={{ minWidth: 92 }}>{monthName(month)}</T>
+    <Press haptic accessibilityLabel="Next month" style={arrow} disabled={Boolean(max && addMonths(month, 1) > monthStart(max))} onPress={() => onChange(addMonths(month, 1))}><Icon name="chevron-forward" size={16} color={ink} /></Press>
   </View>;
 }

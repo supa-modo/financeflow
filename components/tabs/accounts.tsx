@@ -9,7 +9,7 @@ import { colors, gutter } from "../../lib/theme";
 import { accountViews, firstDay, type AccountView } from "../../lib/view";
 import { Sparkline } from "../charts/line";
 import { AccountMark } from "../marks";
-import { Bar, Button, Card, Chip, Empty, IconButton, Rise, Row, Section, T } from "../ui/kit";
+import { Button, Card, Chip, Empty, IconButton, Rise, Row, Section, T } from "../ui/kit";
 import { TabPage, useMoney } from "../ui/screen";
 
 export function AccountsTab() {
@@ -35,17 +35,17 @@ export function AccountsTab() {
   const current = types.includes(filter as AccountType) ? filter : "all";
   const add = () => router.push("/edit-account");
 
-  return <TabPage title="Accounts" subtitle={active.length === 1 ? "1 place holds your money" : active.length + " places hold your money"} right={<IconButton name="add-circle-outline" label="Add an account" color={colors.primary} onPress={add} />}>
+  return <TabPage title="Accounts" subtitle={active.length === 1 ? "1 place holds your money" : active.length + " places hold your money"} right={<IconButton name="add-circle-outline" label="Add an account" color={colors.white} onPress={add} />} scrolled={active.length ? money(total) : undefined}
+    hero={active.length ? <>
+      <T v="label" color="rgba(255,255,255,0.8)">Total balance</T>
+      <T v="display" num color={colors.white} numberOfLines={1} fit={18} style={{ marginTop: 2 }}>{money(total)}</T>
+      <View style={{ height: 7, borderRadius: 7, backgroundColor: "rgba(255,255,255,0.22)", marginTop: 16, overflow: "hidden" }}><View style={{ width: `${total > 0 ? Math.min(1, ready / total) * 100 : 0}%`, height: 7, borderRadius: 7, backgroundColor: colors.white }} /></View>
+    </> : <T color="rgba(255,255,255,0.85)">Everything you own, in one list.</T>}
+    float={active.length ? <View style={{ flexDirection: "row", paddingVertical: 15 }}>
+      {[["Ready to spend", ready], ["Saved and invested", total - ready]].map(([label, value], index) => <View key={label} style={{ flex: 1, paddingHorizontal: 16, borderLeftWidth: index ? 1 : 0, borderLeftColor: colors.line }}><T v="meta">{label}</T><T v="heading" num numberOfLines={1} fit={14} style={{ marginTop: 2 }}>{money(value as number)}</T></View>)}
+    </View> : undefined}>
     {active.length ? <>
-      <Section index={0} style={{ marginTop: 6 }}><Card padded>
-        <T v="meta">Total balance</T>
-        <T v="display" num numberOfLines={1} fit={18} style={{ fontSize: 28, lineHeight: 34 }}>{money(total)}</T>
-        <View style={{ marginTop: 12, marginBottom: 8 }}><Bar height={8} share={total ? ready / total : 0} /></View>
-        <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-          <T v="meta" num>Ready to spend {money(ready)}</T><T v="meta" num>Saved {money(total - ready)}</T>
-        </View>
-      </Card></Section>
-      {types.length > 1 ? <Rise index={1} style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, paddingHorizontal: gutter, marginTop: 16 }}>
+      {types.length > 1 ? <Rise index={1} style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, paddingHorizontal: gutter, marginTop: 20 }}>
         <Chip label="All" count={active.length} on={current === "all"} onPress={() => setFilter("all")} />
         {types.map((type) => <Chip key={type} label={ACCOUNT_TYPES[type].label} count={active.filter((account) => account.type === type).length} on={current === type} onPress={() => setFilter(type)} />)}
       </Rise> : null}

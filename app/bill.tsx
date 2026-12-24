@@ -4,7 +4,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { CategoryMark } from "../components/marks";
 import { billPill } from "../components/rows";
 import { Button, Card, Empty, IconButton, Row, Section, T } from "../components/ui/kit";
-import { Hero, Page, useMoney } from "../components/ui/screen";
+import { DetailPage, Page, useMoney } from "../components/ui/screen";
 import { Confirm, OptionSheet } from "../components/ui/sheet";
 import { useAppStore } from "../lib/AppStore";
 import { closed, currentRevision, occurrences, repeatNames } from "../lib/bills";
@@ -33,8 +33,7 @@ export default function Bill() {
   const mark = (state: "skipped" | "waived" | "reopen") => item && run(dispatch({ type: "occurrence-status", billId: id, due: item.due, status: state }), state === "reopen" ? "Bill is open again" : state === "skipped" ? "Skipped this time" : "Marked as not needed");
   const change = (state: "active" | "paused" | "archived", message: string) => run(dispatch({ type: "bill-status", billId: id, status: state }), message);
 
-  return <Page title={details.name} right={<IconButton name="ellipsis-horizontal" label="Bill options" onPress={() => setMenu(true)} />}>
-    <Section index={0} style={{ marginTop: 6 }}><Hero>
+  return <DetailPage title={details.name} right={<IconButton name="ellipsis-horizontal" label="Bill options" color="#FFFFFF" onPress={() => setMenu(true)} />} hero={<>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
         <View style={{ borderRadius: 30, backgroundColor: "#FFFFFF" }}><CategoryMark name={details.category} size={42} /></View>
         <View style={{ flex: 1 }}><T v="row" bold color="#FFFFFF">{status === "active" ? (item ? "Due " + displayDate(item.due) : "No bills coming") : status === "paused" ? "Paused" : "Ended"}</T><T v="meta" color="rgba(255,255,255,0.8)">{details.category} · {details.repeat === "custom" ? `Every ${details.intervalDays} days` : repeatNames[details.repeat]}</T></View>
@@ -42,8 +41,8 @@ export default function Bill() {
       </View>
       <T v="display" num color="#FFFFFF" style={{ marginTop: 14 }}>{item && closed(item) && item.paid ? money(item.paid) : money(item?.remaining || item?.expected || details.expected)}</T>
       <T v="meta" color="rgba(255,255,255,0.8)">{item?.status === "partially paid" ? `${money(item.paid)} of ${money(item.expected)} paid` : details.variable ? "The amount changes each time" : "Same amount each time"}</T>
-    </Hero></Section>
-    {item ? <Section index={1} style={{ marginTop: 14, flexDirection: "row", gap: 10 }}>
+    </>}>
+    {item ? <Section index={1} style={{ marginTop: 20, flexDirection: "row", gap: 10 }}>
       {closed(item) ? item.payments.length ? null : <Button style={{ flex: 1 }} kind="soft" label="Open it again" onPress={() => mark("reopen")} /> : <>
         <Button style={{ flex: 1 }} icon="checkmark-circle-outline" label="Mark as paid" onPress={() => router.push({ pathname: "/pay", params: { billId: id, due: item.due } })} />
         {item.payments.length ? null : <Button kind="soft" label="Skip" onPress={() => mark("skipped")} />}
@@ -68,5 +67,5 @@ export default function Bill() {
         status === "active" ? { key: "pause", label: "Pause", detail: "Stop it for a while", icon: "pause-outline" as const } : { key: "resume", label: "Start it again", icon: "play-outline" as const },
         ...(status === "archived" ? [] : [{ key: "end", label: "End this bill", detail: "Keeps its history", icon: "stop-circle-outline" as const, danger: true }])]} />
     <Confirm open={ending} title="End this bill?" message="No new dates are added from tomorrow. Payments already recorded stay." action="End bill" danger onClose={() => setEnding(false)} onConfirm={async () => { await dispatch({ type: "bill-status", billId: id, status: "archived" }); toast("Bill ended"); }} />
-  </Page>;
+  </DetailPage>;
 }

@@ -6,7 +6,7 @@ import { biometricsReady, confirmIdentity } from "./biometrics";
 import { today } from "./calendar";
 import { applyCommand, readLedger, type Command } from "./ledger";
 import { emptyLedger, requireThat, type Ledger } from "./ledger-schema";
-import { eraseCredential, loadCredential, makeCredential, passwordMatches, saveCredential, type Credential } from "./local-auth";
+import { eraseCredential, loadCredential, makeCredential, needsStrengthening, passwordMatches, saveCredential, type Credential } from "./local-auth";
 import { eraseDocs, loadDoc, saveDoc } from "./local-storage";
 import { leftTheApp, resetAwayPass, mayStayOpen } from "./away";
 import { syncReminders } from "./reminders";
@@ -164,7 +164,10 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
       const wait = Math.ceil((failures.current.until - Date.now()) / 1000);
       requireThat(wait <= 0, `Too many attempts. Try again in ${wait} seconds.`);
       const matches = credential ? await passwordMatches(credential, password) : false;
-      if (matches) failures.current = { count: 0, until: 0 };
+      if (matches) {
+        failures.current = { count: 0, until: 0 };
+        if (needsStrengthening(credential!)) await setPassword(password);
+      }
       else {
         const count = failures.current.count + 1;
         failures.current = { count, until: count % 5 === 0 ? Date.now() + 30_000 * (count / 5) : 0 };

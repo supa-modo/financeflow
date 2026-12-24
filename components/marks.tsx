@@ -13,7 +13,7 @@ const PROVIDERS: [RegExp, string, string][] = [
   [/kcb/i, "KCB", "#4C9A2A"], [/equity/i, "EQ", "#9C2A2A"], [/co-?op/i, "CO", "#00703C"], [/ncba/i, "NC", "#3A3A3A"], [/absa/i, "AB", "#C8102E"], [/i ?& ?m/i, "I&M", "#0B4DA2"],
   [/stanbic/i, "SB", "#0033A1"], [/standard chartered/i, "SC", "#0F7B5F"], [/dtb|diamond/i, "DTB", "#C62828"], [/family/i, "FB", "#0A5CA8"],
   [/cic/i, "CIC", "#A3123A"], [/sanlam/i, "SL", "#0075C9"], [/etica/i, "ET", "#1B4D3E"], [/britam/i, "BR", "#00539F"], [/old mutual/i, "OM", "#00843D"], [/cytonn/i, "CY", "#3B7A3B"],
-  [/ziidi/i, "ZI", "#6A1B9A"], [/stima/i, "ST", "#1565C0"], [/mwalimu/i, "MW", "#2E5AAC"], [/police/i, "KP", "#1A237E"], [/unaitas/i, "UN", "#E65100"],
+  [/ziidi/i, "ZI", "#6A1B9A"], [/mzima/i, "MZ", "#00796B"], [/stima/i, "ST", "#1565C0"], [/mwalimu/i, "MW", "#2E5AAC"], [/police/i, "KP", "#1A237E"], [/unaitas/i, "UN", "#E65100"],
 ];
 const providerMark = (name: string) => PROVIDERS.find(([pattern]) => pattern.test(name));
 

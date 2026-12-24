@@ -1,15 +1,16 @@
 import { z } from "zod";
-import { derive, open, randomKey, seal } from "./crypto";
+import { derive, fastDerive, open, randomKey, seal } from "./crypto";
 import { readLedger } from "./ledger";
 import { requireThat, type Ledger } from "./ledger-schema";
 import { MIN_PASSWORD_LENGTH } from "./validation";
 
-const ROUNDS = 600_000;
+// A backup leaves the phone, so even Expo Go takes a few seconds over it.
+const ROUNDS = fastDerive ? 600_000 : 100_000;
 export const MAX_BACKUP = 40 * 1024 * 1024;
 const image = z.string().startsWith("data:image/").max(600_000);
 export const imagesSchema = z.record(z.string().max(100), image);
 export type Images = z.infer<typeof imagesSchema>;
-const credential = z.object({ identifier: z.string().min(1).max(200), salt: z.string().regex(/^[0-9a-f]{32}$/), verifier: z.string().regex(/^[0-9a-f]{64}$/) });
+const credential = z.object({ identifier: z.string().min(1).max(200), salt: z.string().regex(/^[0-9a-f]{32}$/), verifier: z.string().regex(/^[0-9a-f]{64}$/), rounds: z.number().int().min(10_000).max(5_000_000).optional() });
 export type BackupContent = { ledger: Ledger; images: Images; credential: z.infer<typeof credential> | null };
 
 const locked = z.object({ format: z.literal("financeflow-backup"), version: z.literal(2), exportedAt: z.string(), salt: z.string(), rounds: z.number().int().min(100_000).max(5_000_000), data: z.string() });
