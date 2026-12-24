@@ -28,14 +28,42 @@ async function account(app, { kind, provider, name, balance }) {
   await app.type("Name", name); await app.type("Balance", String(balance));
   await app.tap("Add account", true); await app.see("Account added");
 }
-/** Stands in a 300 point keyboard and checks that the sheet rests exactly on it with its field in view. */
+/** Stands in a 300 point keyboard and checks that the sheet's content ends exactly on it with its field in view. */
 async function aboveKeyboard(app, field, shot) {
   await app.run("__keyboard(300)");
-  await app.until(() => app.run(`Math.abs([...document.querySelectorAll("[role=dialog]")].at(-1).getBoundingClientRect().bottom - 554) <= 1`), "the sheet to rest on the keyboard", 4000);
-  await pause(200);
-  const { sheet, input } = await app.run(`(() => { const box = (el) => { const { top, bottom } = el.getBoundingClientRect(); return { top, bottom }; }; const all = [...document.querySelectorAll("input")].filter((el) => (el.getAttribute("aria-label") || el.placeholder) === ${JSON.stringify(field)}); return { sheet: box([...document.querySelectorAll("[role=dialog]")].at(-1)), input: box(all.at(-1)) }; })()`);
-  assert.ok(input.top > sheet.top && input.bottom < 554, "the field should be in view");
+  await app.until(() => app.run(`Math.abs([...document.querySelectorAll("[role=dialog] [data-testid=keyboard-room]")].at(-1).getBoundingClientRect().top - 554) <= 1`), "the sheet to rest on the keyboard", 4000);
+  await pause(250);
+  const { bottom, top } = await app.run(`(() => { const { bottom, top } = [...document.querySelectorAll("input")].filter((el) => (el.getAttribute("aria-label") || el.placeholder) === ${JSON.stringify(field)}).at(-1).getBoundingClientRect(); return { bottom, top }; })()`);
+  assert.ok(top > 0 && bottom < 554, "the field should be in view");
   await app.shot(shot); await app.run("__keyboard(0)"); await pause(350);
+}
+/**
+ * Android slides the window up when a covered field is focused, which leaves a gap. So by the time a field gets the
+ * focus it has to be above where the keyboard will be. This taps a field the way a finger does and checks that order.
+ */
+async function roomFirst(app, field) {
+  await app.run(`__focusedAt = null; document.addEventListener("focusin", ({ target }) => { if (__focusedAt === null && target.matches("input,textarea")) __focusedAt = target.getBoundingClientRect().bottom; })`);
+  const before = await app.run(`(() => { const el = [...document.querySelectorAll("input,textarea")].filter((el) => (el.getAttribute("aria-label") || el.placeholder) === ${JSON.stringify(field)}).at(-1); el.scrollIntoView({ block: "end" }); const { left, top, width, height, bottom } = el.getBoundingClientRect(); return { x: left + width / 2, y: top + height / 2, bottom }; })()`);
+  for (const type of ["mousePressed", "mouseReleased"]) await app.send("Input.dispatchMouseEvent", { type, x: before.x, y: before.y, button: "left", clickCount: 1 });
+  await app.until(() => app.run("__focusedAt !== null"), field + " to be focused", 3000);
+  const at = await app.run("__focusedAt");
+  assert.ok(at < 554, `${field} was focused at ${at}, where the keyboard would cover it`);
+  await app.run("__keyboard(300)"); await pause(500);
+  const now = await app.run(`[document.activeElement.getBoundingClientRect().bottom, Math.min(...[...document.querySelectorAll("[data-testid=keyboard-room]")].filter((el) => el.offsetParent && el.offsetHeight).map((el) => el.getBoundingClientRect().top))]`);
+  assert.ok(now[0] < 554 && Math.abs(now[1] - 554) <= 1, `${field} should end above the keyboard with no gap, not ${now}`);
+  return before.bottom;
+}
+export async function keyboard(app) {
+  await app.send("Page.addScriptToEvaluateOnNewDocument", { source: "globalThis.__roomFirst = true" });
+  await join(app);
+  const close = async () => { await app.run("__keyboard(0)"); await pause(400); assert.equal(await app.run("document.activeElement === document.body"), true, "closing the keyboard should leave the field"); };
+  await add(app, "New account"); await pause(400);
+  assert.ok(await roomFirst(app, "Note") > 554, "the note should start out where the keyboard goes"); await app.shot("keyboard-1-page"); await close();
+  await roomFirst(app, "Name"); await close();
+  await app.tap("Go back"); await add(app, "New bill"); await pause(1000);
+  assert.equal(await app.run(`document.activeElement.getAttribute("aria-label")`), "Name", "a new bill should start in its name"); await app.run("__keyboard(300)"); await pause(400); await close();
+  await app.tap("Category:"); await pause(400); await app.tap("New category"); await pause(1000);
+  assert.equal(await app.run(`document.activeElement.getAttribute("aria-label")`), "Name"); await app.run("__keyboard(300)"); await pause(500); await app.shot("keyboard-2-sheet"); await close();
 }
 const unlock = async (app, password) => { await app.type("Password", password); await app.tap("Unlock", true); };
 

@@ -1,4 +1,4 @@
-import React, { createContext, use, useState } from "react";
+import React, { createContext, use, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator, Platform, Pressable, StyleSheet, Text as RNText, TextInput, View,
   type PressableProps, type StyleProp, type TextInputProps, type TextProps, type TextStyle, type ViewStyle,
@@ -6,7 +6,9 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import Animated, { Easing, FadeInDown, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from "react-native-reanimated";
 import { formatAmountInput } from "../../lib/finance";
+import { roomFirst } from "../../lib/keyboard";
 import { colors, font, gutter, radius, tabular } from "../../lib/theme";
+import { typeIn, useKeyboard, type Input } from "./keyboard";
 
 export type IconName = keyof typeof Ionicons.glyphMap;
 export const Icon = ({ name, size = 18, color = colors.ink }: { name: IconName; size?: number; color?: string }) =>
@@ -202,10 +204,11 @@ export const Figures = ({ items }: { items: { label: string; value: string; colo
 
 type Shell = { label?: string; optional?: boolean; hint?: string; error?: string };
 /** Label on top, value under it, in one compact block. The line under it shows where you are typing. */
-function FieldShell({ label, optional, hint, error, focused, left, right, tall, children }: Shell & { focused?: boolean; left?: React.ReactNode; right?: React.ReactNode; tall?: boolean; children: React.ReactNode }) {
+function FieldShell({ label, optional, hint, error, focused, left, right, tall, children, onPress }: Shell & { onPress?: () => void; focused?: boolean; left?: React.ReactNode; right?: React.ReactNode; tall?: boolean; children: React.ReactNode }) {
   const surface = useSurface();
   const line = useAnimatedStyle(() => ({ opacity: withTiming(focused || error ? 1 : 0, { duration: 140 }), transform: [{ scaleX: withTiming(focused || error ? 1 : 0.6, { duration: 180 }) }] }));
-  return <View style={[styles.field, { backgroundColor: surface }, !label && { minHeight: 40 }, tall && { alignItems: "flex-start" }]}>
+  const shape = [styles.field, { backgroundColor: surface }, !label && { minHeight: 40 }, tall && { alignItems: "flex-start" as const }];
+  const content = <>
     {left}
     <View style={{ flex: 1, minWidth: 0 }}>
       {label ? <T v="tag" color={error ? colors.danger : focused ? colors.primary : colors.muted}>{label}{optional ? <T v="tag" color={colors.faint} style={{ fontFamily: font.regular }}>  optional</T> : null}</T> : null}
@@ -214,17 +217,36 @@ function FieldShell({ label, optional, hint, error, focused, left, right, tall, 
     </View>
     {right}
     {label ? <Animated.View pointerEvents="none" style={[styles.focus, { backgroundColor: error ? colors.danger : colors.primary }, line]} /> : null}
-  </View>;
+  </>;
+  return onPress ? <Pressable accessible={false} focusable={false} onPress={onPress} style={shape}>{content}</Pressable> : <View style={shape}>{content}</View>;
 }
+
+/** Opens the keyboard through `typeIn`, so the page makes room first. Until then, taps go to `press` and not to the input. */
+function useTyping(keyboardType: TextInputProps["keyboardType"], autoFocus?: boolean) {
+  const input = useRef<Input>(null);
+  const { typing } = useKeyboard();
+  const early = roomFirst();
+  const press = () => typeIn(input.current, /pad|numeric/.test(keyboardType ?? "") ? "digits" : "text");
+  const start = useRef(press);
+  start.current = press;
+  useEffect(() => {
+    if (!early || !autoFocus) return;
+    const timer = setTimeout(() => start.current(), 380);
+    return () => clearTimeout(timer);
+  }, []);
+  return { input, press: early ? press : undefined, reach: early && !typing ? "none" as const : "auto" as const, autoFocus: early ? false : autoFocus };
+}
+
 
 export function Field({ label, optional, hint, error, icon, secure, style, prefix, ...input }: TextInputProps & Shell & { icon?: IconName; secure?: boolean; prefix?: string }) {
   const [focused, setFocused] = useState(false);
   const [hidden, setHidden] = useState(Boolean(secure));
-  return <FieldShell label={label} optional={optional} hint={hint} error={error} focused={focused} tall={input.multiline} left={icon ? <Icon name={icon} size={15} color={focused ? colors.primary : colors.faint} /> : undefined}
+  const keys = useTyping(input.keyboardType, input.autoFocus);
+  return <FieldShell onPress={keys.press} label={label} optional={optional} hint={hint} error={error} focused={focused} tall={input.multiline} left={icon ? <Icon name={icon} size={15} color={focused ? colors.primary : colors.faint} /> : undefined}
     right={secure ? <Press accessibilityLabel={hidden ? "Show password" : "Hide password"} hitSlop={14} onPress={() => setHidden(!hidden)}><Icon name={hidden ? "eye-outline" : "eye-off-outline"} size={16} color={colors.faint} /></Press> : undefined}>
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
+    <View pointerEvents={keys.reach} style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
       {prefix ? <T v="label" color={colors.faint} style={{ fontSize: 12 }}>{prefix}</T> : null}
-      <TextInput allowFontScaling={false} accessibilityLabel={label ?? input.placeholder} placeholderTextColor="#A4ADBC" selectionColor={colors.primary} {...input} secureTextEntry={hidden}
+      <TextInput allowFontScaling={false} accessibilityLabel={label ?? input.placeholder} placeholderTextColor="#A4ADBC" selectionColor={colors.primary} {...input} ref={keys.input} autoFocus={keys.autoFocus} secureTextEntry={hidden}
         autoCapitalize={secure ? "none" : input.autoCapitalize} autoCorrect={secure ? false : input.autoCorrect}
         onFocus={(event) => { setFocused(true); input.onFocus?.(event); }} onBlur={(event) => { setFocused(false); input.onBlur?.(event); }}
         style={[styles.input, input.multiline && { textAlignVertical: "top", height: undefined, minHeight: 40, lineHeight: 17 }, style]} />
@@ -238,14 +260,16 @@ export const AmountField = ({ value, onChange, ...rest }: { value: string; onCha
 /** The amount at the top of a money form. */
 export function BigAmount({ value, onChange, autoFocus, color = colors.ink, label = "Amount" }: { value: string; onChange: (value: string) => void; autoFocus?: boolean; color?: string; label?: string }) {
   const size = value.length > 12 ? 20 : 26;
-  return <View style={{ alignItems: "center", paddingVertical: 10 }}>
+  const keys = useTyping("decimal-pad", autoFocus);
+  const Wrap = keys.press ? Pressable : View;
+  return <Wrap {...(keys.press ? { accessible: false, focusable: false, onPress: keys.press } : null)} style={{ alignItems: "center", paddingVertical: 10 }}>
     <T v="meta">{label}</T>
-    <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", marginTop: 2 }}>
+    <View pointerEvents={keys.reach} style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", marginTop: 2 }}>
       <T v="heading" color={colors.faint} style={{ marginRight: 6 }}>KES</T>
-      <TextInput allowFontScaling={false} accessibilityLabel={label} autoFocus={autoFocus} value={value} onChangeText={(next) => onChange(formatAmountInput(next))} keyboardType="decimal-pad" placeholder="0" placeholderTextColor={colors.chevron} selectionColor={colors.primary}
+      <TextInput allowFontScaling={false} accessibilityLabel={label} ref={keys.input} autoFocus={keys.autoFocus} value={value} onChangeText={(next) => onChange(formatAmountInput(next))} keyboardType="decimal-pad" placeholder="0" placeholderTextColor={colors.chevron} selectionColor={colors.primary}
         maxLength={18} style={[styles.metrics, tabular, styles.big, { color, fontSize: size, width: Math.max(44, (value.length || 1) * size * 0.62 + 12) }]} />
     </View>
-  </View>;
+  </Wrap>;
 }
 
 /** Looks like a field and opens a picker. */

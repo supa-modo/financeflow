@@ -1,15 +1,16 @@
 import React, { useId, useRef, useState } from "react";
 import { RefreshControl, ScrollView, StyleSheet, View, type ScrollViewInstance } from "react-native";
-import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from "react-native-svg";
+import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { StatusBar } from "expo-status-bar";
-import Animated, { Extrapolation, interpolate, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue } from "react-native-reanimated";
+import Animated, { Extrapolation, interpolate, runOnJS, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue } from "react-native-reanimated";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAppStore } from "../../lib/AppStore";
 import { kes } from "../../lib/finance";
-import { colors, floatShadow, gutter } from "../../lib/theme";
+import { colors, floatShadow, font, gutter } from "../../lib/theme";
 import { IconButton, IconTile, Notice, OnWhite, Press, T, type IconName } from "./kit";
-import { useKeyboard, useReveal } from "./keyboard";
+import { KeyboardRoom, useKeyboard, useReveal } from "./keyboard";
+import { useSheetOpen } from "./sheet";
 
 /** Formats money, or hides it when the person has turned amounts off. */
 export function useMoney() {
@@ -17,15 +18,22 @@ export function useMoney() {
   return { hidden: masked, money: (cents: number, options?: { sign?: boolean; plain?: boolean }) => (masked ? (options?.plain ? "••••" : "KES ••••") : kes(cents, options)) };
 }
 
+/** Keeps a page's own fields clear of the keyboard. A sheet over the page looks after itself. */
+function useTypingRoom() {
+  const { typing } = useKeyboard();
+  const covered = useSheetOpen();
+  const scroller = useRef<ScrollViewInstance>(null);
+  const offset = useRef(0);
+  useReveal(scroller, offset, covered);
+  return { typing: typing && !covered, covered, scroller, offset };
+}
+
 /** Forms, lists and settings: white groups on a light page, with the main button held at the bottom. */
 export function Page({ title, right, children, footer, error }: { title?: string; right?: React.ReactNode; children: React.ReactNode; footer?: React.ReactNode; error?: string }) {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { typing, lift } = useKeyboard();
-  const scroller = useRef<ScrollViewInstance>(null);
-  const offset = useRef(0);
-  useReveal(scroller, offset);
-  return <View style={[styles.page, { paddingTop: insets.top, paddingBottom: lift }]}>
+  const { typing, covered, scroller, offset } = useTypingRoom();
+  return <View style={[styles.page, { paddingTop: insets.top }]}>
     <StatusBar style="dark" />
     <View style={styles.header}>
       <IconButton name="arrow-back" label="Go back" onPress={() => (router.canGoBack() ? router.back() : router.replace("/home"))} />
@@ -35,48 +43,60 @@ export function Page({ title, right, children, footer, error }: { title?: string
     <ScrollView ref={scroller} style={{ flex: 1 }} onScroll={(event) => { offset.current = event.nativeEvent.contentOffset.y; }} scrollEventThrottle={16} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}
       contentContainerStyle={{ paddingTop: 2, paddingBottom: footer ? 20 : insets.bottom + 28 }}>{children}</ScrollView>
     {footer || error ? <View style={[styles.footer, { paddingBottom: typing ? 10 : insets.bottom + 12 }]}><Notice message={error} />{footer}</View> : null}
+    <KeyboardRoom off={covered} />
   </View>;
 }
 
 const BAR = 50;
 const LIP = 24;
+/** The height the floating navigation takes above the bottom of the screen. */
+export const DOCK = 94;
 
 type BlueProps = {
-  title?: string; subtitle?: string; header?: React.ReactNode; right?: React.ReactNode; back?: boolean;
+  title?: string; subtitle?: string; /** A small logo before the title. */ mark?: React.ReactNode; header?: React.ReactNode; right?: React.ReactNode; back?: boolean;
   /** What sits on the blue. */
   hero?: React.ReactNode;
   /** A strip that lies half on the blue and half on the white. */
   float?: React.ReactNode;
+  /** How much of that strip lies on the blue. */
+  overlap?: number;
+  footer?: React.ReactNode;
+  error?: string;
   /** Replaces the subtitle once the hero has scrolled away, for example the balance. */
   scrolled?: string;
   children: React.ReactNode;
 };
 
 /** Blue from behind the status bar down to a white, rounded body that slides up over it. */
-export function BluePage({ title, subtitle, header, right, back, hero, float, scrolled, children, refreshControl }: BlueProps & { refreshControl?: React.ComponentProps<typeof ScrollView>["refreshControl"] }) {
+export function BluePage({ title, subtitle, mark, header, right, back, hero, float, overlap = 30, footer, error, scrolled, children, refreshControl }: BlueProps & { refreshControl?: React.ComponentProps<typeof ScrollView>["refreshControl"] }) {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const scroll = useSharedValue(0);
-  const onScroll = useAnimatedScrollHandler((event) => { scroll.value = event.contentOffset.y; });
+  const { typing, covered, scroller, offset } = useTypingRoom();
+  const keep = (y: number) => { offset.current = y; };
+  const onScroll = useAnimatedScrollHandler((event) => { scroll.value = event.contentOffset.y; if (footer) runOnJS(keep)(event.contentOffset.y); });
   const late = useAnimatedStyle(() => ({ opacity: interpolate(scroll.value, [44, 76], [0, 1], Extrapolation.CLAMP), transform: [{ translateY: interpolate(scroll.value, [44, 76], [5, 0], Extrapolation.CLAMP) }] }));
   const early = useAnimatedStyle(() => ({ opacity: scrolled ? interpolate(scroll.value, [26, 50], [1, 0], Extrapolation.CLAMP) : 1 }));
   return <View style={[styles.page, { backgroundColor: colors.white }]}>
     <View pointerEvents="none" style={styles.behind} />
-    <Animated.ScrollView onScroll={onScroll} scrollEventThrottle={16} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} refreshControl={refreshControl}
+    <Animated.ScrollView ref={scroller as never} style={{ flex: 1 }} onScroll={onScroll} scrollEventThrottle={16} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} refreshControl={refreshControl}
       contentContainerStyle={{ flexGrow: 1, paddingTop: insets.top + BAR }}>
-      <View style={[styles.blue, { paddingBottom: LIP + (float ? 48 : 18) }]}>
+      <View style={[styles.blue, { paddingBottom: LIP + (float ? overlap + 18 : 18) }]}>
         <Sheen />
         {hero}
       </View>
-      <View style={{ flexGrow: 1, marginTop: -(LIP + (float ? 30 : 0)), paddingBottom: back ? insets.bottom + 28 : 84 }}>
-        <View style={[styles.body, { top: float ? 30 : 0 }]} />
+      <View style={{ flexGrow: 1, marginTop: -(LIP + (float ? overlap : 0)), paddingBottom: footer ? 20 : insets.bottom + (back ? 28 : DOCK + 20) }}>
+        <View style={[styles.body, { top: float ? overlap : 0 }]} />
         <OnWhite value={false}>{float ? <View style={styles.float}>{float}</View> : null}</OnWhite>
         <OnWhite value={true}>{children}</OnWhite>
       </View>
     </Animated.ScrollView>
+    {footer || error ? <View style={[styles.footer, { backgroundColor: colors.white, paddingBottom: typing ? 10 : insets.bottom + 12 }]}><Notice message={error} />{footer}</View> : null}
+    <KeyboardRoom off={covered} />
     <View style={[styles.bar, { paddingTop: insets.top }]}>
       {header ?? <View style={[styles.header, { height: BAR }, !back && { paddingLeft: gutter }]}>
         {back ? <IconButton name="arrow-back" label="Go back" color={colors.white} onPress={() => (router.canGoBack() ? router.back() : router.replace("/home"))} /> : null}
+        {mark ? <View style={{ marginRight: 7 }}>{mark}</View> : null}
         <View style={{ flex: 1, minWidth: 0 }}>
           <T v="title" color={colors.white} numberOfLines={1} accessibilityRole="header">{title}</T>
           {subtitle || scrolled ? <View>
@@ -104,9 +124,9 @@ export const DetailPage = (props: BlueProps) => <><StatusBar style="light" /><Bl
 export const onBlue = { quiet: "rgba(255,255,255,0.76)", soft: "rgba(255,255,255,0.9)", track: "rgba(255,255,255,0.2)" } as const;
 
 /** The figure a page is about, set on the blue. */
-export const HeroFigure = ({ label, value, children }: { label: string; value: string; children?: React.ReactNode }) => <View>
+export const HeroFigure = ({ label, value, large, children }: { label: string; value: string; large?: boolean; children?: React.ReactNode }) => <View>
   <T v="label" color={onBlue.quiet}>{label}</T>
-  <T v="display" num color={colors.white} numberOfLines={1} fit={22} style={{ marginTop: 1 }}>{value}</T>
+  <T v="display" num color={colors.white} numberOfLines={1} fit={large ? undefined : 22} style={[{ marginTop: 1 }, large && { fontFamily: font.extrabold, fontSize: value.length > 16 ? 24 : 32, lineHeight: 40, letterSpacing: -1 }]}>{value}</T>
   {children}
 </View>;
 
@@ -120,9 +140,8 @@ function Sheen() {
   return <Svg pointerEvents="none" style={StyleSheet.absoluteFill} width="100%" height="100%">
     <Defs>
       <LinearGradient id={id} x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor={colors.hero} /><Stop offset="1" stopColor="#0D59DE" /></LinearGradient>
-      <RadialGradient id={id + "glow"} cx="100%" cy="100%" r="75%"><Stop offset="0" stopColor="#5AA2FF" stopOpacity={0.42} /><Stop offset="1" stopColor="#5AA2FF" stopOpacity={0} /></RadialGradient>
     </Defs>
-    <Rect width="100%" height="100%" fill={`url(#${id})`} /><Rect width="100%" height="100%" fill={`url(#${id}glow)`} />
+    <Rect width="100%" height="100%" fill={`url(#${id})`} />
   </Svg>;
 }
 

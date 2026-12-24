@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from "react";
-import { BackHandler, ScrollView, View } from "react-native";
+import React, { useEffect, useRef, useState } from "react";
+import { BackHandler, ScrollView, View, type ScrollViewInstance } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAppStore } from "../../lib/AppStore";
@@ -7,17 +7,19 @@ import { biometricsReady } from "../../lib/biometrics";
 import { requireThat } from "../../lib/ledger-schema";
 import { colors } from "../../lib/theme";
 import { MIN_PASSWORD_LENGTH } from "../../lib/validation";
-import { Avatar } from "../marks";
+import { Logo } from "../brand/logo";
 import { RestoreFlow } from "../restore-flow";
-import { Button, Card, Field, Notice, T } from "../ui/kit";
-import { useKeyboard } from "../ui/keyboard";
+import { Button, Card, Field, Icon, Notice, OnWhite, T } from "../ui/kit";
+import { KeyboardRoom, useReveal } from "../ui/keyboard";
 import { useSave } from "../ui/sheet";
 
 /** Covers the app while it is locked, so the page underneath is still there afterwards. */
 export function LockScreen() {
   const { ledger, unlock, unlockWithFingerprint, resetWithFingerprint, eraseAll } = useAppStore();
   const insets = useSafeAreaInsets();
-  const { lift } = useKeyboard();
+  const scroller = useRef<ScrollViewInstance>(null);
+  const offset = useRef(0);
+  useReveal(scroller, offset);
   const save = useSave();
   const [password, setPassword] = useState("");
   const [next, setNext] = useState("");
@@ -30,11 +32,12 @@ export function LockScreen() {
   }, []);
   const submit = () => save.run(() => unlock(password));
   const go = (to: typeof view) => { save.clear(); setView(to); };
-  return <View accessibilityViewIsModal style={{ position: "absolute", inset: 0, backgroundColor: colors.canvas, paddingBottom: lift }}>
+  return <View accessibilityViewIsModal style={{ position: "absolute", inset: 0, backgroundColor: colors.white }}>
     <StatusBar style="dark" />
-    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, justifyContent: "center", width: "100%", maxWidth: 380, alignSelf: "center", paddingHorizontal: 24, paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24, gap: 10 }}>
+    <OnWhite value={true}><ScrollView ref={scroller} style={{ flex: 1 }} onScroll={(event) => { offset.current = event.nativeEvent.contentOffset.y; }} scrollEventThrottle={16} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, width: "100%", maxWidth: 380, alignSelf: "center", paddingHorizontal: 24, paddingTop: insets.top + 56, paddingBottom: insets.bottom + 20, gap: 10 }}>
+      <Logo style={{ alignSelf: "center", marginBottom: 34 }} />
       {view === "unlock" ? <>
-        <View style={{ alignItems: "center", gap: 2, marginBottom: 10 }}><Avatar size={56} /><T v="title" center style={{ marginTop: 12 }}>Welcome back, {ledger.profile.name.split(" ")[0]}</T><T center>Enter your password to open FinanceFlow.</T></View>
+        <View style={{ alignItems: "center", gap: 2, marginBottom: 10 }}><T v="title" center>Welcome back, {ledger.profile.name.split(" ")[0]}</T><T center>Enter your password to see your money.</T></View>
         <Card><Field label="Password" secure value={password} onChangeText={setPassword} autoComplete="current-password" onSubmitEditing={() => void submit()} returnKeyType="go" /></Card>
         <Notice message={save.error} />
         <Button label="Unlock" busy={save.busy} disabled={!password} onPress={() => void submit()} />
@@ -57,7 +60,10 @@ export function LockScreen() {
         <Button kind="danger" label="Erase everything" busy={save.busy} onPress={() => void save.run(eraseAll)} />
         <Button kind="plain" label="Back" onPress={() => go("forgot")} />
       </>}
-    </ScrollView>
+      <View style={{ flex: 1 }} />
+      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 5, marginTop: 24 }}><Icon name="shield-checkmark-outline" size={12} color={colors.faint} /><T v="meta">Your data stays on this phone</T></View>
+    </ScrollView></OnWhite>
+    <KeyboardRoom />
   </View>;
 }
 
@@ -67,7 +73,11 @@ export function StorageProblem() {
   const insets = useSafeAreaInsets();
   const save = useSave();
   const [view, setView] = useState<"start" | "restore" | "erase">("start");
-  return <ScrollView keyboardShouldPersistTaps="handled" style={{ flex: 1, backgroundColor: colors.canvas }} contentContainerStyle={{ flexGrow: 1, justifyContent: "center", width: "100%", maxWidth: 380, alignSelf: "center", padding: 24, paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24, gap: 14 }}>
+  const scroller = useRef<ScrollViewInstance>(null);
+  const offset = useRef(0);
+  useReveal(scroller, offset);
+  return <View style={{ flex: 1, backgroundColor: colors.canvas }}><ScrollView ref={scroller} onScroll={(event) => { offset.current = event.nativeEvent.contentOffset.y; }} scrollEventThrottle={16} keyboardShouldPersistTaps="handled" style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, justifyContent: "center", width: "100%", maxWidth: 380, alignSelf: "center", padding: 24, paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24, gap: 14 }}>
+    <Logo style={{ alignSelf: "center", marginBottom: 14 }} />
     <T v="title">Your data could not be opened</T>
     {view === "start" ? <>
       <T>Nothing has been deleted. Try again first. If it keeps happening, restore a backup.</T>
@@ -76,5 +86,5 @@ export function StorageProblem() {
       <T>This deletes the data that could not be opened. It cannot be undone.</T><Notice message={save.error} />
       <Button kind="danger" label="Delete and start again" busy={save.busy} onPress={() => void save.run(eraseAll)} /><Button kind="plain" label="Back" onPress={() => setView("start")} />
     </>}
-  </ScrollView>;
+  </ScrollView><KeyboardRoom /></View>;
 }

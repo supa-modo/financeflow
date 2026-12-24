@@ -61,7 +61,7 @@ export function LineChart({ dates, values, height = 120, onDark, color = "#1668E
     const y = (value: number) => (top === bottom ? height / 2 : 8 + ((top - value) * (height - 16)) / (top - bottom));
     const points = values.map((value, index) => ({ x: left + 3 + (index * (width - left - 9)) / (values.length - 1), y: y(value) }));
     const line = smoothPath(points);
-    return { ticks, left, y, points, line, area: `${line}L${points.at(-1)!.x},${height}L${points[0]!.x},${height}Z` };
+    return { ticks, left, y, points, line, area: high === low ? null : `${line}L${points.at(-1)!.x},${height}L${points[0]!.x},${height}Z` };
   }, [width, values, height, axis]);
   const move = (index: number | null) => { setActive(index); onScrub?.(index); };
   const track = (event: GestureResponderEvent) => {
@@ -79,10 +79,11 @@ export function LineChart({ dates, values, height = 120, onDark, color = "#1668E
       onResponderGrant={track} onResponderMove={track} onResponderRelease={() => move(null)} onResponderTerminate={() => move(null)}>
       {chart && spot ? <View pointerEvents="none">
         <Svg width={width} height={height}>
-          <Defs><LinearGradient id={id} x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor={ink} stopOpacity={onDark ? 0.32 : 0.16} /><Stop offset="1" stopColor={ink} stopOpacity={0} /></LinearGradient></Defs>
+          <Defs><LinearGradient id={id} x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor={ink} stopOpacity={0.16} /><Stop offset="1" stopColor={ink} stopOpacity={0} /></LinearGradient></Defs>
           {chart.ticks.map((tick) => <Line key={tick} x1={chart.left} x2={width} y1={chart.y(tick)} y2={chart.y(tick)} stroke={onDark ? "rgba(255,255,255,0.18)" : colors.line} strokeWidth={1} />)}
-          <Path d={chart.area} fill={`url(#${id})`} />
-          <Path d={chart.line} stroke={ink} strokeWidth={1.75} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+          {/* Under a flat line the shading would be a plain pale box. */}
+          {chart.area && !onDark ? <Path d={chart.area} fill={`url(#${id})`} /> : null}
+          <Path d={chart.line} stroke={ink} strokeWidth={onDark ? 2 : 1.75} fill="none" strokeLinecap="round" strokeLinejoin="round" />
           {active === null ? null : <Line x1={spot.x} x2={spot.x} y1={0} y2={height} stroke={quiet} strokeWidth={1} />}
           <Circle cx={spot.x} cy={spot.y} r={3.5} fill={ink} stroke={onDark ? "#0D59DE" : colors.white} strokeWidth={2} />
         </Svg>

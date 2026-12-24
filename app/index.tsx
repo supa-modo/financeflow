@@ -1,11 +1,12 @@
-import React, { useState } from "react";
-import { Image, ScrollView, View, useWindowDimensions } from "react-native";
+import React, { useRef, useState } from "react";
+import { Image, ScrollView, View, useWindowDimensions, type ScrollViewInstance } from "react-native";
 import { Redirect } from "expo-router";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Logo } from "../components/brand/logo";
 import { RestoreFlow } from "../components/restore-flow";
-import { Button, Card, Field, IconButton, Notice, Rise, T } from "../components/ui/kit";
-import { useKeyboard } from "../components/ui/keyboard";
+import { Button, Card, Field, IconButton, Notice, OnWhite, Rise, T } from "../components/ui/kit";
+import { KeyboardRoom, useReveal } from "../components/ui/keyboard";
 import { useSave } from "../components/ui/sheet";
 import { useAppStore } from "../lib/AppStore";
 import { requireThat } from "../lib/ledger-schema";
@@ -17,7 +18,9 @@ export default function Welcome() {
   const { status, createProfile } = useAppStore();
   const insets = useSafeAreaInsets();
   const screen = useWindowDimensions();
-  const { lift } = useKeyboard();
+  const scroller = useRef<ScrollViewInstance>(null);
+  const offset = useRef(0);
+  useReveal(scroller, offset);
   const save = useSave();
   const [view, setView] = useState<"start" | "create" | "restore">("start");
   const [name, setName] = useState("");
@@ -42,7 +45,7 @@ export default function Welcome() {
       </Svg>
     </View>
     <View style={{ flex: 1, width: "100%", maxWidth: 480, alignSelf: "center", paddingTop: insets.top + 28, paddingBottom: insets.bottom + 24, paddingHorizontal: 24 }}>
-      <Rise index={0}><Image source={require("../assets/images/logo.png")} resizeMode="contain" accessibilityLabel="FinanceFlow" style={{ width: 132, height: 33 }} /></Rise>
+      <Rise index={0}><Logo width={140} /></Rise>
       <View style={{ flex: 1 }} />
       <Rise index={1}><T v="display" style={{ fontSize: 22, lineHeight: 28 }}>Know where every shilling is.</T></Rise>
       <Rise index={2}><T style={{ marginTop: 6, marginBottom: 20 }} color={colors.body}>Your bank, M-Pesa, money market and cash in one place, with your bills planned ahead. Everything stays on this phone.</T></Rise>
@@ -52,9 +55,9 @@ export default function Welcome() {
       </Rise>
     </View>
   </View>; }
-  return <View style={{ flex: 1, backgroundColor: colors.canvas, paddingBottom: lift }}>
-    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ width: "100%", maxWidth: 480, alignSelf: "center", paddingTop: insets.top + 6, paddingBottom: insets.bottom + 28, paddingHorizontal: 20 }}>
-      <View style={{ marginLeft: -8, marginBottom: 6 }}><IconButton name="arrow-back" label="Go back" onPress={() => { save.clear(); setView("start"); }} /></View>
+  return <View style={{ flex: 1, backgroundColor: colors.white }}>
+    <OnWhite value={true}><ScrollView ref={scroller} style={{ flex: 1 }} onScroll={(event) => { offset.current = event.nativeEvent.contentOffset.y; }} scrollEventThrottle={16} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ width: "100%", maxWidth: 480, alignSelf: "center", paddingTop: insets.top + 6, paddingBottom: insets.bottom + 28, paddingHorizontal: 20 }}>
+      <View style={{ flexDirection: "row", alignItems: "center", marginLeft: -8, marginBottom: 22 }}><IconButton name="arrow-back" label="Go back" onPress={() => { save.clear(); setView("start"); }} /><View style={{ flex: 1 }} /><Logo width={124} /><View style={{ flex: 1 }} /><View style={{ width: 28 }} /></View>
       <T v="title">{view === "create" ? "Create your profile" : "Restore from a backup"}</T>
       {view === "restore" ? <View style={{ marginTop: 14 }}><RestoreFlow /></View> : <View style={{ gap: 12, marginTop: 4 }}>
         <T>It lives only on this phone, so there is nothing to confirm by email.</T>
@@ -65,6 +68,7 @@ export default function Welcome() {
         <Notice message={save.error} />
         <Button label="Create profile" busy={save.busy} onPress={() => void submit()} />
       </View>}
-    </ScrollView>
+    </ScrollView></OnWhite>
+    <KeyboardRoom />
   </View>;
 }

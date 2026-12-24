@@ -1,21 +1,28 @@
 import React, { useState } from "react";
-import { ScrollView, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { ProviderMark } from "../components/marks";
+import Svg, { Circle, Defs, LinearGradient, Rect, Stop } from "react-native-svg";
+import { ProviderMark, providerColor } from "../components/marks";
 import { AmountField, Button, Card, Field, Icon, IconTile, Press, Section, T, ToggleRow } from "../components/ui/kit";
-import { Page } from "../components/ui/screen";
+import { DetailPage, useMoney } from "../components/ui/screen";
 import { DateField, OptionSheet, useSave } from "../components/ui/sheet";
 import { useAppStore } from "../lib/AppStore";
 import { ACCOUNT_TYPES, ACCOUNT_TYPE_ORDER, type AccountType } from "../lib/finance";
 import { minorFromText } from "../lib/ledger";
 import { requireThat } from "../lib/ledger-schema";
 import { pickImage } from "../lib/pick-image";
-import { colors, gutter, radius } from "../lib/theme";
+import { colors, font, gutter, radius } from "../lib/theme";
 import { toast } from "../lib/toast";
+import { accountViews } from "../lib/view";
+
+/** The same colour, darker, for the far corner of the card. */
+const deeper = (hex: string) => "#" + [1, 3, 5].map((at) => Math.round(parseInt(hex.slice(at, at + 2), 16) * 0.58).toString(16).padStart(2, "0")).join("");
+const shortName = (name: string) => name.replace(/ (Money Market Fund|Bank Kenya|National SACCO)$/, "").replace("Co-operative", "Co-op");
 
 export default function EditAccount() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const { ledger, images, date, dispatch, setImage } = useAppStore();
+  const { money } = useMoney();
   const router = useRouter();
   const save = useSave();
   const picture = useSave();
@@ -33,7 +40,7 @@ export default function EditAccount() {
   const { providers } = ACCOUNT_TYPES[type];
 
   // A provider chosen from the full list moves to the front, so the choice is always in view.
-  const shown = provider && providers.indexOf(provider) > 5 ? [provider, ...providers.filter((key) => key !== provider)] : providers;
+  const shown = (providers.indexOf(provider) > 6 ? [provider, ...providers.filter((key) => key !== provider)] : providers).slice(0, 7);
   const pick = (key: string) => { setProvider(key); if (key && (!name || providers.includes(name))) setName(key); };
   const submit = () => save.run(async () => {
     const input = { name: name.trim() || provider || ACCOUNT_TYPES[type].label, provider, type, label: label.trim(), note: note.trim(), includeInTotal: included };
@@ -50,34 +57,51 @@ export default function EditAccount() {
   });
   const choose = () => picture.run(async () => { const uri = await pickImage("logo"); if (uri) setLogo(uri); });
 
-  return <Page title={account ? "Edit account" : "Add an account"} error={save.error || picture.error} footer={<Button label={account ? "Save changes" : "Add account"} busy={save.busy} onPress={() => void submit()} />}>
-    <Section style={{ marginTop: 4 }}>
-      <View style={styles.card}>
-        <Press accessibilityLabel="Choose a logo" onPress={() => void choose()}><ProviderMark provider={provider || name} type={type} size={44} uri={logo ?? undefined} />
-          <View style={styles.edit}><Icon name="camera" size={10} color={colors.primary} /></View></Press>
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <T v="heading" color={colors.white} numberOfLines={1}>{name.trim() || provider || "New account"}</T>
-          <T v="meta" color="rgba(255,255,255,0.78)" numberOfLines={1}>{[ACCOUNT_TYPES[type].label, label.trim()].filter(Boolean).join(" · ")}</T>
-        </View>
-        <Press accessibilityLabel={logo ? "Change logo" : "Upload a logo"} onPress={() => void choose()} hitSlop={10} style={styles.logo}><T v="tag" color={colors.white}>{picture.busy ? "Opening" : logo ? "Change logo" : "Upload a logo"}</T></Press>
+  const held = account ? accountViews(ledger, date).find((item) => item.id === account.id)?.balance ?? 0 : minorFromText(balance || "0") ?? 0;
+  const tint = providerColor(provider || name, type);
+
+  return <DetailPage title={account ? "Edit account" : "Add an account"} subtitle={account ? "Changes show everywhere at once" : "Your card fills in as you go"} overlap={84}
+    float={<View style={styles.card}>
+      <Svg pointerEvents="none" style={StyleSheet.absoluteFill} width="100%" height="100%">
+        <Defs><LinearGradient id={"card" + tint.slice(1)} x1="0" y1="0" x2="1" y2="1"><Stop offset="0" stopColor={tint} /><Stop offset="1" stopColor={deeper(tint)} /></LinearGradient></Defs>
+        <Rect width="100%" height="100%" fill={`url(#card${tint.slice(1)})`} />
+        {[70, 112, 154].map((r) => <Circle key={r} cx="100%" cy="0" r={r} fill="none" stroke="#FFFFFF" strokeOpacity={0.12} strokeWidth={1} />)}
+      </Svg>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+        <Press accessibilityLabel="Choose a logo" onPress={() => void choose()} style={styles.logo}><ProviderMark provider={provider || name} type={type} size={38} uri={logo ?? undefined} /></Press>
+        <View style={{ flex: 1, minWidth: 0 }}><T v="heading" color={colors.white} numberOfLines={1}>{provider || ACCOUNT_TYPES[type].label}</T><T v="meta" color="rgba(255,255,255,0.8)" numberOfLines={1}>{ACCOUNT_TYPES[type].label}</T></View>
+        <Press accessibilityLabel={logo ? "Change logo" : "Upload a logo"} onPress={() => void choose()} hitSlop={10} style={styles.upload}><Icon name="camera-outline" size={12} color={colors.white} /><T v="tag" color={colors.white}>{picture.busy ? "Opening" : logo ? "Change logo" : "Add logo"}</T></Press>
       </View>
-      {logo ? <Button small kind="plain" label="Remove logo" style={{ alignSelf: "flex-end", marginTop: 4 }} onPress={() => setLogo(null)} /> : null}
+      <View style={{ flex: 1 }} />
+      <T v="title" color={colors.white} numberOfLines={1}>{name.trim() || provider || "New account"}</T>
+      <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 10, marginTop: 1 }}>
+        <T v="meta" color="rgba(255,255,255,0.8)" numberOfLines={1} style={{ flex: 1, marginBottom: 3 }}>{label.trim() || (account ? "Balance now" : "Opening balance")}</T>
+        <T v="title" num color={colors.white} numberOfLines={1} style={{ fontFamily: font.bold, fontSize: 20, lineHeight: 25 }}>{money(held)}</T>
+      </View>
+    </View>}
+    error={save.error || picture.error} footer={<Button label={account ? "Save changes" : "Add account"} busy={save.busy} onPress={() => void submit()} />}>
+    {logo ? <Button small kind="plain" label="Remove logo" style={{ alignSelf: "flex-end", marginTop: 6, marginRight: gutter }} onPress={() => setLogo(null)} /> : null}
+
+    <Section title="What kind of account?" style={{ marginTop: logo ? 6 : 20 }}>
+      <View style={styles.grid}>{ACCOUNT_TYPE_ORDER.map((key) => { const on = type === key; const { label: kind, icon, color, tint: pale } = ACCOUNT_TYPES[key]; return <Press key={key} accessibilityLabel={kind} accessibilityState={{ selected: on }} style={styles.quarter}
+        onPress={() => { setType(key); if (!ACCOUNT_TYPES[key].providers.includes(provider)) setProvider(""); }}>
+        <View style={[styles.type, on && { backgroundColor: color + "14", borderColor: color }]}>
+          <IconTile name={icon} color={on ? colors.white : color} tint={on ? color : pale} size={30} />
+          <T v="tag" center numberOfLines={1} color={on ? colors.ink : colors.body} style={on && { fontFamily: font.semibold }}>{kind}</T>
+        </View>
+      </Press>; })}</View>
     </Section>
 
-    <Section style={{ marginTop: 18, paddingHorizontal: 0 }}><T v="heading" accessibilityRole="header" style={{ marginBottom: 8, paddingHorizontal: gutter + 2 }}>Type</T>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingHorizontal: gutter }}>{ACCOUNT_TYPE_ORDER.map((key) => { const on = type === key; return <Press key={key} accessibilityLabel={ACCOUNT_TYPES[key].label} accessibilityState={{ selected: on }}
-        onPress={() => { setType(key); if (!ACCOUNT_TYPES[key].providers.includes(provider)) setProvider(""); }} style={[styles.type, on && { borderColor: colors.primary, backgroundColor: colors.primaryTint }]}>
-        <IconTile name={ACCOUNT_TYPES[key].icon} color={ACCOUNT_TYPES[key].color} tint={ACCOUNT_TYPES[key].tint} size={30} />
-        <T v="tag" center numberOfLines={1} color={on ? colors.primaryDark : colors.body}>{ACCOUNT_TYPES[key].label}</T>
-      </Press>; })}</ScrollView>
-    </Section>
-
-    {providers.length ? <Section style={{ paddingHorizontal: 0 }}>
-      <View style={{ flexDirection: "row", paddingHorizontal: gutter + 2, marginBottom: 6 }}><T v="heading" accessibilityRole="header" style={{ flex: 1 }}>Bank or provider</T><Press hitSlop={14} accessibilityLabel="See all providers" onPress={() => setChoosing(true)}><T v="label" color={colors.primary}>See all</T></Press></View>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 4, paddingHorizontal: gutter - 4 }}>{shown.map((key) => { const on = key === provider; return <Press key={key} accessibilityLabel={key} accessibilityState={{ selected: on }} onPress={() => pick(on ? "" : key)} style={styles.provider}>
-        <View style={[styles.ring, on && { borderColor: colors.primary }]}><ProviderMark provider={key} type={type} size={36} /></View>
-        <T v="tag" center numberOfLines={1} color={on ? colors.primaryDark : colors.body}>{key}</T>
-      </Press>; })}</ScrollView>
+    {providers.length ? <Section title="Who holds it?">
+      <View style={styles.grid}>
+        {shown.map((key) => { const on = key === provider; return <Press key={key} accessibilityLabel={key} accessibilityState={{ selected: on }} onPress={() => pick(on ? "" : key)} style={[styles.quarter, styles.provider]}>
+          <View style={[styles.ring, on && { borderColor: colors.primary }]}><ProviderMark provider={key} type={type} size={40} />{on ? <View style={styles.tick}><Icon name="checkmark" size={10} color={colors.white} /></View> : null}</View>
+          <T v="tag" center numberOfLines={2} color={on ? colors.primaryDark : colors.body}>{shortName(key)}</T>
+        </Press>; })}
+        <Press accessibilityLabel="See all providers" onPress={() => setChoosing(true)} style={[styles.quarter, styles.provider]}>
+          <View style={styles.ring}><IconTile square name="search" size={40} /></View><T v="tag" center color={colors.primary}>{providers.length > shown.length ? "More" : "Search"}</T>
+        </Press>
+      </View>
     </Section> : null}
 
     <Section title="Details"><Card>
@@ -92,14 +116,17 @@ export default function EditAccount() {
     <Section style={{ marginTop: 12 }}><Card><ToggleRow title="Count in my total balance" detail="Turn off for money that is not yours to spend, such as a group’s funds." value={included} onChange={setIncluded} /></Card></Section>
     <OptionSheet search open={choosing} title="Bank or provider" value={provider} onClose={() => setChoosing(false)} onPick={(key) => pick(key === "-" ? "" : key)}
       options={[...providers.map((key) => ({ key, label: key, left: <ProviderMark provider={key} type={type} size={30} /> })), { key: "-", label: "Not listed", icon: "remove-outline" as const, tone: colors.muted }]} />
-  </Page>;
+  </DetailPage>;
 }
 
 const styles = StyleSheet.create({
-  card: { flexDirection: "row", alignItems: "center", gap: 11, padding: 14, borderRadius: radius.lg, backgroundColor: colors.hero },
-  edit: { position: "absolute", right: -4, bottom: -4, width: 18, height: 18, borderRadius: 9, alignItems: "center", justifyContent: "center", backgroundColor: colors.white, boxShadow: "0 1px 3px rgba(13,30,76,0.3)" },
-  logo: { paddingHorizontal: 10, height: 24, borderRadius: 12, justifyContent: "center", backgroundColor: "rgba(255,255,255,0.16)" },
-  type: { width: 90, alignItems: "center", gap: 6, paddingVertical: 10, paddingHorizontal: 4, borderRadius: radius.md, borderWidth: 1, borderColor: "transparent", backgroundColor: colors.white },
-  provider: { width: 72, alignItems: "center", gap: 4 },
-  ring: { padding: 2, borderRadius: 15, borderWidth: 1.5, borderColor: "transparent" },
+  card: { height: 140, padding: 14, borderRadius: 18, overflow: "hidden" },
+  logo: { padding: 2, borderRadius: 14, backgroundColor: "rgba(255,255,255,0.95)" },
+  upload: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 9, height: 24, borderRadius: 12, backgroundColor: "rgba(255,255,255,0.18)" },
+  grid: { flexDirection: "row", flexWrap: "wrap", marginHorizontal: -3, rowGap: 6 },
+  quarter: { width: "25%", paddingHorizontal: 3 },
+  type: { alignItems: "center", gap: 6, paddingVertical: 10, paddingHorizontal: 2, borderRadius: radius.md, borderWidth: 1, borderColor: "transparent", backgroundColor: colors.tonal },
+  provider: { alignItems: "center", gap: 4, paddingTop: 2, paddingBottom: 4 },
+  ring: { padding: 2, borderRadius: 16, borderWidth: 1.5, borderColor: "transparent" },
+  tick: { position: "absolute", right: -4, top: -4, width: 16, height: 16, borderRadius: 8, borderWidth: 1.5, borderColor: colors.white, alignItems: "center", justifyContent: "center", backgroundColor: colors.primary },
 });

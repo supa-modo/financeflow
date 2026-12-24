@@ -17,6 +17,9 @@ const PROVIDERS: [RegExp, string, string][] = [
 ];
 const providerMark = (name: string) => PROVIDERS.find(([pattern]) => pattern.test(name));
 
+/** The colour a provider is known by, or the colour of the account type. */
+export const providerColor = (provider: string, type: AccountRecord["type"]) => (type === "cash" ? undefined : providerMark(provider)?.[2]) ?? ACCOUNT_TYPES[type].color;
+
 export function ProviderMark({ provider, type, size = 32, uri }: { provider: string; type: AccountRecord["type"]; size?: number; uri?: string }) {
   const corner = size * 0.3;
   if (uri) return <Image source={{ uri }} resizeMode="cover" accessibilityIgnoresInvertColors style={{ width: size, height: size, borderRadius: corner, backgroundColor: colors.fill }} />;

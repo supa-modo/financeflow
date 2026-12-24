@@ -8,7 +8,7 @@ import { addDays, addMonths, displayDate, monthStart, dateValue } from "../../li
 import { colors, radius } from "../../lib/theme";
 import { onToast, type Toast } from "../../lib/toast";
 import { Button, Card, Field, Icon, IconButton, IconTile, OnWhite, Picker, Press, Row, T, type IconName } from "./kit";
-import { useKeyboard, useReveal } from "./keyboard";
+import { KeyboardRoom, useKeyboard, useReveal } from "./keyboard";
 
 // Sheets draw inside the app's own window. A separate Android window reacts to the keyboard in its own way, which used to leave a gap.
 let layers: [string, React.ReactNode][] = [];
@@ -44,7 +44,6 @@ function Panel({ open, title, detail, onClose, children, tall, onGone }: SheetPr
   const [size, setSize] = useState(0);
   const shown = useSharedValue(0);
   const drag = useSharedValue(0);
-  const rise = useSharedValue(0);
   const scroller = useRef<ScrollViewInstance>(null);
   const offset = useRef(0);
   const close = useRef(onClose);
@@ -54,7 +53,6 @@ function Panel({ open, title, detail, onClose, children, tall, onGone }: SheetPr
     if (open) { if (!size) return; drag.value = 0; } else Keyboard.dismiss();
     shown.value = withTiming(open ? 1 : 0, { duration: reduced ? 0 : open ? 300 : 190, easing: open ? ease : Easing.in(Easing.quad) }, (finished) => { if (finished && !open) runOnJS(onGone)(); });
   }, [open, size > 0, reduced]);
-  useEffect(() => { rise.value = withTiming(lift, { duration: reduced ? 0 : 200, easing: ease }); }, [lift, reduced, rise]);
   useEffect(() => {
     if (!open) return;
     const back = BackHandler.addEventListener("hardwareBackPress", () => { close.current(); return true; });
@@ -64,13 +62,14 @@ function Panel({ open, title, detail, onClose, children, tall, onGone }: SheetPr
     .onEnd((event) => { if (event.translationY > 80 || event.velocityY > 800) runOnJS(onClose)(); else drag.value = withTiming(0, { duration: 180, easing: ease }); });
   const travel = size || 600;
   const scrim = useAnimatedStyle(() => ({ opacity: shown.value * (1 - Math.min(1, drag.value / travel) * 0.6) }));
-  const panel = useAnimatedStyle(() => ({ transform: [{ translateY: (1 - shown.value) * travel + drag.value - rise.value }] }));
-  const room = height - insets.top - 10 - (typing ? lift : 0);
+  const panel = useAnimatedStyle(() => ({ transform: [{ translateY: (1 - shown.value) * travel + drag.value }] }));
+  // The room for the keyboard is part of the sheet, so its white runs on behind the keyboard.
+  const room = height - insets.top - 10;
   const max = typing ? room : Math.min(room, height * 0.84);
   return <OnWhite value={true}><View style={{ flex: 1, justifyContent: "flex-end" }} pointerEvents={open ? "auto" : "none"}>
     <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: colors.backdrop }, scrim]}><Pressable accessibilityLabel="Close" style={{ flex: 1 }} onPress={onClose} /></Animated.View>
     <Animated.View accessibilityViewIsModal role="dialog" aria-label={title} onLayout={(event) => setSize(event.nativeEvent.layout.height)}
-      style={[styles.sheet, { maxHeight: max, opacity: size ? 1 : 0, paddingBottom: typing ? 12 : insets.bottom + 14 }, tall && { height: Math.min(max, height * 0.72) }, panel]}>
+      style={[styles.sheet, { maxHeight: max, opacity: size ? 1 : 0, paddingBottom: typing ? 0 : insets.bottom + 14 }, tall && { height: Math.min(max, height * 0.72 + lift) }, panel]}>
       <GestureDetector gesture={pan}><View style={styles.head} collapsable={false}>
         <View style={styles.grabber} />
         <T v="title" accessibilityRole="header">{title}</T>
@@ -78,7 +77,8 @@ function Panel({ open, title, detail, onClose, children, tall, onGone }: SheetPr
       </View></GestureDetector>
       {tall ? <View style={{ flex: 1, gap: 10 }}>{children}</View>
         : <ScrollView ref={scroller} style={{ flexGrow: 0, flexShrink: 1 }} contentContainerStyle={{ gap: 12 }} onScroll={(event) => { offset.current = event.nativeEvent.contentOffset.y; }} scrollEventThrottle={16} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>{children}</ScrollView>}
-      <View pointerEvents="none" style={styles.under} />
+      {typing ? <View style={{ height: 12 }} /> : null}
+      <KeyboardRoom />
     </Animated.View>
   </View></OnWhite>;
 }
@@ -206,7 +206,7 @@ export function ToastHost() {
   }, [current, shown]);
   const style = useAnimatedStyle(() => ({ opacity: shown.value, transform: [{ translateY: (1 - shown.value) * 16 }] }));
   if (!current) return null;
-  return <Animated.View pointerEvents="box-none" style={[{ position: "absolute", left: 16, right: 16, bottom: insets.bottom + 70, alignItems: "center" }, style]}>
+  return <Animated.View pointerEvents="box-none" style={[{ position: "absolute", left: 16, right: 16, bottom: insets.bottom + 104, alignItems: "center" }, style]}>
     <View accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.toast}>
       <T v="label" color={colors.white} style={{ flexShrink: 1 }}>{current.message}</T>
       {current.action ? <Press hitSlop={12} onPress={() => { current.action!.run(); setCurrent(null); }}><T v="label" bold color="#8FBBFF">{current.action.label}</T></Press> : null}
@@ -218,7 +218,6 @@ const styles = StyleSheet.create({
   sheet: { width: "100%", maxWidth: 520, alignSelf: "center", backgroundColor: colors.white, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, paddingHorizontal: 16 },
   head: { paddingTop: 9, paddingBottom: 12, paddingHorizontal: 2 },
   grabber: { alignSelf: "center", width: 32, height: 4, borderRadius: 2, backgroundColor: colors.lineStrong, marginBottom: 12 },
-  under: { position: "absolute", left: 0, right: 0, top: "100%", height: 60, backgroundColor: colors.white },
   cell: { width: "14.2857%", height: 38, alignItems: "center", justifyContent: "center" },
   day: { width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center" },
   toast: { maxWidth: 480, flexDirection: "row", alignItems: "center", gap: 14, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 20, backgroundColor: "#1F2937", boxShadow: "0 6px 20px rgba(13,30,76,0.22)" },

@@ -42,13 +42,10 @@ export default function Account() {
     ["Spend", "arrow-up", () => router.push({ pathname: "/record", params: { kind: "out", accountId: id } })], ["Receive", "arrow-down", () => router.push({ pathname: "/record", params: { kind: "in", accountId: id } })],
     ["Transfer", "swap-horizontal", () => router.push({ pathname: "/record", params: { kind: "move", accountId: id } })], ["Update", "refresh", () => router.push({ pathname: "/check-in", params: { accountId: id } })],
   ];
-  return <DetailPage title={account.name} subtitle={[account.provider && account.provider !== account.name ? account.provider : ACCOUNT_TYPES[account.type].label, account.label, "checked " + agoLabel(account.age)].filter(Boolean).join(" · ")} scrolled={money(account.balance)} right={<IconButton name="ellipsis-vertical" label="Account options" color={colors.white} onPress={() => setMenu(true)} />}
+  return <DetailPage mark={<View style={{ borderRadius: 10, borderWidth: 1.5, borderColor: "rgba(255,255,255,0.9)" }}><AccountMark account={account} size={28} /></View>} title={account.name} subtitle={[account.provider && account.provider !== account.name ? account.provider : ACCOUNT_TYPES[account.type].label, account.label, "checked " + agoLabel(account.age)].filter(Boolean).join(" · ")} scrolled={money(account.balance)} right={<IconButton name="ellipsis-vertical" label="Account options" color={colors.white} onPress={() => setMenu(true)} />}
     float={account.archived ? undefined : <QuickActions items={actions} />} hero={<>
-      <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 12 }}>
-        <View style={{ flex: 1, minWidth: 0 }}><HeroFigure label={spot === null ? "Balance" : displayDate(chart.dates[spot]!)} value={money(spot === null ? account.balance : chart.values[spot]!)}>
-          <T v="meta" color={onBlue.soft} style={{ marginTop: 2, marginBottom: 12 }}>{changeText(chart.values[0]!, chart.values.at(-1)!, chart.dates[0]!, date, money)}</T></HeroFigure></View>
-        <View style={{ borderRadius: 13, borderWidth: 1.5, borderColor: "rgba(255,255,255,0.85)" }}><AccountMark account={account} size={36} /></View>
-      </View>
+      <HeroFigure large label={spot === null ? "Balance" : displayDate(chart.dates[spot]!)} value={money(spot === null ? account.balance : chart.values[spot]!)}>
+        <T v="meta" color={onBlue.soft} style={{ marginTop: 2, marginBottom: 12 }}>{changeText(chart.values[0]!, chart.values.at(-1)!, chart.dates[0]!, date, money)}</T></HeroFigure>
       <LineChart onDark height={96} dates={chart.dates} values={chart.values} hidden={hidden} format={money} onScrub={setSpot} summary={hidden ? "Balance over time" : `Balance went from ${money(chart.values[0]!)} to ${money(account.balance)}`} />
       <View style={{ marginTop: 10 }}><Segments onDark items={[...ranges]} value={range} onChange={setRange} /></View>
     </>}>
