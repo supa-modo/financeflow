@@ -41,7 +41,7 @@ export function BillRow({ item, last }: { item: OccurrenceView; last?: boolean }
   const income = ledger.incomes.find(({ id }) => id === (bill && currentRevision(bill).details.incomeId));
   return <Row last={last} left={<CategoryMark name={item.category} />} title={item.title} onPress={() => router.push({ pathname: "/bill", params: { id: item.billId, due: item.due } })}
     detail={displayDate(item.due, { day: "numeric", month: "short" }) + (income ? " · from " + income.name : "")}
-    right={<View style={{ alignItems: "flex-end", gap: 3 }}>
+    right={<View style={{ alignItems: "flex-end", gap: 2 }}>
       <T v="row" num>{(item.variable && item.status !== "paid" ? "~" : "") + money(item.status === "paid" ? item.paid : item.remaining || item.expected)}</T>{billPill(item, date)}
     </View>} />;
 }

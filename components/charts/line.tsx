@@ -43,7 +43,7 @@ export function Sparkline({ values, width = 64, height = 26, color }: { values: 
 }
 
 /** A balance over time. Touch and slide to read any day. */
-export function LineChart({ dates, values, height = 150, onDark, color = "#1668E3", axis = true, hidden, format, summary, onScrub }: {
+export function LineChart({ dates, values, height = 120, onDark, color = "#1668E3", axis = true, hidden, format, summary, onScrub }: {
   dates: string[]; values: number[]; height?: number; onDark?: boolean; color?: string; axis?: boolean; hidden?: boolean; format: (value: number) => string; summary: string;
   onScrub?: (index: number | null) => void;
 }) {
@@ -57,11 +57,11 @@ export function LineChart({ dates, values, height = 150, onDark, color = "#1668E
     const low = Math.min(...values), high = Math.max(...values);
     const ticks = axis ? niceTicks(low, high === low ? high + Math.max(100, Math.abs(high) * 0.1) : high) : [];
     const bottom = axis ? ticks[0]! : low, top = axis ? ticks[ticks.length - 1]! : high;
-    const left = axis ? 38 : 0;
+    const left = axis ? 32 : 0;
     const y = (value: number) => (top === bottom ? height / 2 : 8 + ((top - value) * (height - 16)) / (top - bottom));
     const points = values.map((value, index) => ({ x: left + 3 + (index * (width - left - 9)) / (values.length - 1), y: y(value) }));
     const line = smoothPath(points);
-    return { ticks, left, y, points, line, area: `${line}L${points.at(-1)!.x},${height}L${points[0]!.x},${height}Z` };
+    return { ticks, left, y, points, line, area: high === low ? null : `${line}L${points.at(-1)!.x},${height}L${points[0]!.x},${height}Z` };
   }, [width, values, height, axis]);
   const move = (index: number | null) => { setActive(index); onScrub?.(index); };
   const track = (event: GestureResponderEvent) => {
@@ -79,21 +79,22 @@ export function LineChart({ dates, values, height = 150, onDark, color = "#1668E
       onResponderGrant={track} onResponderMove={track} onResponderRelease={() => move(null)} onResponderTerminate={() => move(null)}>
       {chart && spot ? <View pointerEvents="none">
         <Svg width={width} height={height}>
-          <Defs><LinearGradient id={id} x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor={ink} stopOpacity={onDark ? 0.32 : 0.16} /><Stop offset="1" stopColor={ink} stopOpacity={0} /></LinearGradient></Defs>
+          <Defs><LinearGradient id={id} x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor={ink} stopOpacity={0.16} /><Stop offset="1" stopColor={ink} stopOpacity={0} /></LinearGradient></Defs>
           {chart.ticks.map((tick) => <Line key={tick} x1={chart.left} x2={width} y1={chart.y(tick)} y2={chart.y(tick)} stroke={onDark ? "rgba(255,255,255,0.18)" : colors.line} strokeWidth={1} />)}
-          <Path d={chart.area} fill={`url(#${id})`} />
-          <Path d={chart.line} stroke={ink} strokeWidth={2} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+          {/* Under a flat line the shading would be a plain pale box. */}
+          {chart.area && !onDark ? <Path d={chart.area} fill={`url(#${id})`} /> : null}
+          <Path d={chart.line} stroke={ink} strokeWidth={onDark ? 2 : 1.75} fill="none" strokeLinecap="round" strokeLinejoin="round" />
           {active === null ? null : <Line x1={spot.x} x2={spot.x} y1={0} y2={height} stroke={quiet} strokeWidth={1} />}
-          <Circle cx={spot.x} cy={spot.y} r={4.5} fill={ink} stroke={onDark ? "#1C5FE0" : colors.white} strokeWidth={2} />
+          <Circle cx={spot.x} cy={spot.y} r={3.5} fill={ink} stroke={onDark ? "#0D59DE" : colors.white} strokeWidth={2} />
         </Svg>
-        {chart.ticks.map((tick) => <T key={tick} v="tag" num color={quiet} style={{ position: "absolute", left: 0, top: chart.y(tick) - 7, fontSize: 10 }}>{hidden ? "••" : compact(tick)}</T>)}
-        {active === null || onScrub ? null : <View style={{ position: "absolute", top: -6, left: Math.max(chart.left, Math.min(width - 118, spot.x - 59)), width: 118, alignItems: "center", backgroundColor: colors.ink, borderRadius: 9, paddingVertical: 5 }}>
-          <T v="tag" num color="#FFFFFF">{format(values[active]!)}</T><T v="tag" color="rgba(255,255,255,0.7)" style={{ fontSize: 10 }}>{short(dates[active]!)}</T>
+        {chart.ticks.map((tick) => <T key={tick} v="tag" num color={quiet} style={{ position: "absolute", left: 0, top: chart.y(tick) - 7, fontSize: 9 }}>{hidden ? "••" : compact(tick)}</T>)}
+        {active === null || onScrub ? null : <View style={{ position: "absolute", top: -6, left: Math.max(chart.left, Math.min(width - 104, spot.x - 52)), width: 104, alignItems: "center", backgroundColor: colors.ink, borderRadius: 9, paddingVertical: 5 }}>
+          <T v="tag" num color="#FFFFFF">{format(values[active]!)}</T><T v="tag" color="rgba(255,255,255,0.7)" style={{ fontSize: 9 }}>{short(dates[active]!)}</T>
         </View>}
       </View> : null}
     </View>
-    <View style={{ flexDirection: "row", justifyContent: "space-between", marginTop: 6, paddingLeft: axis ? 38 : 0 }}>
-      {[dates[0]!, ...(dates.length > 4 ? [middle] : []), dates.at(-1)!].map((day, index) => <T key={index} v="tag" color={quiet} style={{ fontSize: 10 }}>{short(day)}</T>)}
+    <View style={{ flexDirection: "row", justifyContent: "space-between", marginTop: 6, paddingLeft: axis ? 32 : 0 }}>
+      {[dates[0]!, ...(dates.length > 4 ? [middle] : []), dates.at(-1)!].map((day, index) => <T key={index} v="tag" color={quiet} style={{ fontSize: 9 }}>{short(day)}</T>)}
     </View>
   </View>;
 }

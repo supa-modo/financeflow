@@ -1,4 +1,3 @@
-import "../global.css";
 import React, { useEffect, useState } from "react";
 import { View } from "react-native";
 import { Stack } from "expo-router";
@@ -10,7 +9,8 @@ import { useReducedMotion } from "react-native-reanimated";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { LockScreen, StorageProblem } from "../components/auth/lock-screen";
 import { AppSplash } from "../components/brand/AppSplash";
-import { ToastHost } from "../components/ui/sheet";
+import { KeyboardSpace } from "../components/ui/keyboard";
+import { SheetHost, ToastHost, useSheetOpen } from "../components/ui/sheet";
 import { GOOGLE_SANS_FLEX_9PT } from "../constants/typography";
 import { AppStoreProvider, useAppStore } from "../lib/AppStore";
 import { clearExports } from "../lib/backup";
@@ -25,6 +25,7 @@ function Root() {
   const [splash, setSplash] = useState(true);
   const { status } = useAppStore();
   const reduced = useReducedMotion();
+  const covered = useSheetOpen();
   // After the first unlock the pages stay mounted under the lock screen, so a half-filled form is not lost.
   const [entered, setEntered] = useState(false);
   if (status === "open" && !entered) setEntered(true);
@@ -36,13 +37,14 @@ function Root() {
   return <View style={{ flex: 1, backgroundColor: colors.canvas }}>
     <StatusBar style="dark" />
     {inside || status === "welcome" ? <View style={{ flex: 1 }} importantForAccessibility={status === "locked" ? "no-hide-descendants" : "auto"} accessibilityElementsHidden={status === "locked"}>
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.canvas }, ...stackTransition(reduced) }}>
+      <View style={{ flex: 1 }} aria-hidden={covered} importantForAccessibility={covered ? "no-hide-descendants" : "auto"} accessibilityElementsHidden={covered}><Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.canvas }, ...stackTransition(reduced) }}>
         <Stack.Screen name="index" options={{ animation: "fade" }} />
         <Stack.Protected guard={inside}>
           <Stack.Screen name="home" options={{ animation: "fade", gestureEnabled: false }} />
           {["account", "activity", "backup", "bill", "budget", "categories", "check-in", "edit-account", "edit-bill", "entry", "goal", "income", "messages", "pay", "profile", "record", "restore", "review", "settings", "sort"].map((name) => <Stack.Screen key={name} name={name} />)}
         </Stack.Protected>
-      </Stack>
+      </Stack></View>
+      <SheetHost />
       <ToastHost />
     </View> : null}
     {status === "error" ? <StorageProblem /> : null}
@@ -52,5 +54,5 @@ function Root() {
 }
 
 export default function RootLayout() {
-  return <GestureHandlerRootView style={{ flex: 1 }}><SafeAreaProvider><AppStoreProvider><Root /></AppStoreProvider></SafeAreaProvider></GestureHandlerRootView>;
+  return <GestureHandlerRootView style={{ flex: 1 }}><SafeAreaProvider><AppStoreProvider><KeyboardSpace><Root /></KeyboardSpace></AppStoreProvider></SafeAreaProvider></GestureHandlerRootView>;
 }

@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from "react";
+import { View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { AccountField } from "../components/pickers";
 import { newPart, SplitEditor, toSplits, type Part } from "../components/splits";
@@ -7,7 +8,6 @@ import { Page, useMoney } from "../components/ui/screen";
 import { DateField, useSave } from "../components/ui/sheet";
 import { useAppStore } from "../lib/AppStore";
 import { displayDate } from "../lib/calendar";
-import { success } from "../lib/haptics";
 import { inputFromMinor, minorFromText, project } from "../lib/ledger";
 import { requireThat } from "../lib/ledger-schema";
 import { toast } from "../lib/toast";
@@ -39,25 +39,25 @@ export default function CheckIn() {
       requireThat(balance !== null, "Enter the balance.");
       await dispatch({ type: "check-in", accountId, date: day, balance, expected, splits: difference ? toSplits(parts, difference) : [], note: note.trim() });
     }
-    success();
     router.back();
     toast(known ? "Difference explained" : "Balance updated");
   });
 
-  if (!accounts.length && !known) return <Page title="Update a balance"><Section><Card><Empty icon="wallet-outline" title="Add an account first" detail="Then you can update its balance here." action="Add an account" onAction={() => router.replace("/edit-account")} /></Card></Section></Page>;
+  if (!accounts.length && !known) return <Page title="Update a balance"><Section style={{ marginTop: 4 }}><Card><Empty icon="wallet-outline" title="Add an account first" detail="Then you can update its balance here." action="Add an account" onAction={() => router.replace("/edit-account")} /></Card></Section></Page>;
   return <Page title={known ? "Explain the difference" : "Update a balance"} error={save.error} footer={<Button label="Save" busy={save.busy} disabled={!known && (balance === null || !accountId)} onPress={() => void submit()} />}>
-    <Section style={{ marginTop: 6, gap: 16 }}>
+    <Section style={{ marginTop: 4, gap: 10 }}>
       {known ? <T>On {displayDate(known.entry.date)} the balance was {money(known.entry.balance)}, but FinanceFlow expected {money(known.expected)}.</T> : <>
-        <AccountField value={accountId} onChange={setAccountId} />
-        {accountId ? <BigAmount key={accountId} label="Balance right now" value={amount} onChange={setAmount} autoFocus /> : null}
-        {accountId ? <T center v="meta">FinanceFlow expects {money(expected)}</T> : null}
-        <DateField label="Date of this balance" value={day} onChange={setDay} max={date} />
+        {accountId ? <View><BigAmount key={accountId} label="Balance right now" value={amount} onChange={setAmount} autoFocus /><T center v="meta" style={{ marginTop: -6, marginBottom: 6 }}>FinanceFlow expects {money(expected)}</T></View> : null}
+        <Card>
+          <AccountField value={accountId} onChange={setAccountId} />
+          <DateField label="Date of this balance" value={day} onChange={setDay} max={date} />
+          <Field label="Note" optional value={note} onChangeText={setNote} multiline maxLength={500} />
+        </Card>
       </>}
       {difference ? <>
         <Notice tone={difference > 0 ? "green" : "amber"} icon={difference > 0 ? "arrow-up-circle" : "arrow-down-circle"} message={`${money(Math.abs(difference))} ${difference > 0 ? "more" : "less"} than expected. What was it?`} />
         <SplitEditor parts={parts} onChange={setParts} difference={difference} money={money} />
       </> : balance !== null && accountId && !known ? <Notice tone="green" message="This matches what FinanceFlow expected." /> : null}
-      {known ? null : <Field label="Note" optional value={note} onChangeText={setNote} multiline maxLength={500} />}
     </Section>
   </Page>;
 }

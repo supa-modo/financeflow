@@ -4,7 +4,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { CategoryMark } from "../components/marks";
 import { billPill } from "../components/rows";
 import { Button, Card, Empty, IconButton, Row, Section, T } from "../components/ui/kit";
-import { DetailPage, Page, useMoney } from "../components/ui/screen";
+import { DetailPage, HeroFigure, onBlue, Page, useMoney } from "../components/ui/screen";
 import { Confirm, OptionSheet } from "../components/ui/sheet";
 import { useAppStore } from "../lib/AppStore";
 import { closed, currentRevision, occurrences, repeatNames } from "../lib/bills";
@@ -22,7 +22,7 @@ export default function Bill() {
   const [ending, setEnding] = useState(false);
   const bill = ledger.bills.find((item) => item.id === id);
   const all = useMemo(() => (bill ? occurrences(ledger, bill.revisions[0]!.from, addMonths(date, 13), date, id) : []), [ledger, bill, date, id]);
-  if (!bill) return <Page title="Bill"><Section><Card><Empty icon="document-text-outline" title="Bill not found" detail="It may have been removed." /></Card></Section></Page>;
+  if (!bill) return <Page title="Bill"><Section style={{ marginTop: 4 }}><Card><Empty icon="document-text-outline" title="Bill not found" detail="It may have been removed." /></Card></Section></Page>;
   const { details, status } = currentRevision(bill);
   const item = (due && all.find((candidate) => candidate.due === due)) || all.find((candidate) => !closed(candidate));
   const account = ledger.accounts.find((candidate) => candidate.id === details.preferredAccountId);
@@ -33,16 +33,14 @@ export default function Bill() {
   const mark = (state: "skipped" | "waived" | "reopen") => item && run(dispatch({ type: "occurrence-status", billId: id, due: item.due, status: state }), state === "reopen" ? "Bill is open again" : state === "skipped" ? "Skipped this time" : "Marked as not needed");
   const change = (state: "active" | "paused" | "archived", message: string) => run(dispatch({ type: "bill-status", billId: id, status: state }), message);
 
-  return <DetailPage title={details.name} right={<IconButton name="ellipsis-horizontal" label="Bill options" color="#FFFFFF" onPress={() => setMenu(true)} />} hero={<>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-        <View style={{ borderRadius: 30, backgroundColor: "#FFFFFF" }}><CategoryMark name={details.category} size={42} /></View>
-        <View style={{ flex: 1 }}><T v="row" bold color="#FFFFFF">{status === "active" ? (item ? "Due " + displayDate(item.due) : "No bills coming") : status === "paused" ? "Paused" : "Ended"}</T><T v="meta" color="rgba(255,255,255,0.8)">{details.category} · {details.repeat === "custom" ? `Every ${details.intervalDays} days` : repeatNames[details.repeat]}</T></View>
-        {item ? billPill(item, date) : null}
+  return <DetailPage title={details.name} subtitle={`${details.category} · ${details.repeat === "custom" ? `Every ${details.intervalDays} days` : repeatNames[details.repeat]}`} right={<IconButton name="ellipsis-vertical" label="Bill options" color="#FFFFFF" onPress={() => setMenu(true)} />} hero={<>
+      <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 12 }}>
+        <View style={{ flex: 1, minWidth: 0 }}><HeroFigure label={status === "active" ? (item ? "Due " + displayDate(item.due) : "No bills coming") : status === "paused" ? "Paused" : "Ended"} value={item && closed(item) && item.paid ? money(item.paid) : money(item?.remaining || item?.expected || details.expected)}>
+          <T v="meta" color={onBlue.quiet} style={{ marginTop: 2 }}>{item?.status === "partially paid" ? `${money(item.paid)} of ${money(item.expected)} paid` : details.variable ? "The amount changes each time" : "Same amount each time"}</T></HeroFigure></View>
+        <View style={{ alignItems: "flex-end", gap: 8 }}><View style={{ borderRadius: 30, backgroundColor: "#FFFFFF" }}><CategoryMark name={details.category} size={36} /></View>{item ? billPill(item, date) : null}</View>
       </View>
-      <T v="display" num color="#FFFFFF" style={{ marginTop: 14 }}>{item && closed(item) && item.paid ? money(item.paid) : money(item?.remaining || item?.expected || details.expected)}</T>
-      <T v="meta" color="rgba(255,255,255,0.8)">{item?.status === "partially paid" ? `${money(item.paid)} of ${money(item.expected)} paid` : details.variable ? "The amount changes each time" : "Same amount each time"}</T>
     </>}>
-    {item ? <Section index={1} style={{ marginTop: 20, flexDirection: "row", gap: 10 }}>
+    {item ? <Section index={1} style={{ marginTop: 16, flexDirection: "row", gap: 8 }}>
       {closed(item) ? item.payments.length ? null : <Button style={{ flex: 1 }} kind="soft" label="Open it again" onPress={() => mark("reopen")} /> : <>
         <Button style={{ flex: 1 }} icon="checkmark-circle-outline" label="Mark as paid" onPress={() => router.push({ pathname: "/pay", params: { billId: id, due: item.due } })} />
         {item.payments.length ? null : <Button kind="soft" label="Skip" onPress={() => mark("skipped")} />}

@@ -1,18 +1,15 @@
 import React, { useState } from "react";
-import { View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { AccountField, CategoryField, IncomeField } from "../components/pickers";
-import { AmountField, Button, Chip, Field, Notice, Press, Section, T, Toggle } from "../components/ui/kit";
+import { AmountField, Button, Caption, Card, Cell, Chip, Chips, Field, Notice, OnWhite, Row, Section, ToggleRow } from "../components/ui/kit";
 import { Page } from "../components/ui/screen";
 import { DateField, useSave } from "../components/ui/sheet";
 import { useAppStore } from "../lib/AppStore";
 import { currentRevision, repeatNames } from "../lib/bills";
 import { formatAmountInput } from "../lib/finance";
-import { success } from "../lib/haptics";
 import { inputFromMinor, minorFromText } from "../lib/ledger";
 import { repeats, requireThat, type BillInput } from "../lib/ledger-schema";
 import { requestReminderPermission } from "../lib/reminders";
-import { colors } from "../lib/theme";
 import { toast } from "../lib/toast";
 
 const DAYS = [[0, "On the day"], [1, "1 day before"], [3, "3 days before"], [7, "A week before"]] as const;
@@ -38,33 +35,33 @@ export default function EditBill() {
     requireThat(draft.repeat !== "custom" || (Number(every) >= 1 && Number(every) <= 365), "Enter between 1 and 365 days.");
     if (draft.reminders.length && !ledger.profile.reminders && (await requestReminderPermission())) await dispatch({ type: "profile", updates: { reminders: true } });
     await dispatch({ type: "save-bill", billId: bill?.id, input: { ...draft, name: draft.name.trim(), note: draft.note.trim(), reference: draft.reference.trim(), expected, intervalDays: Math.round(Number(every)) || 30 } });
-    success();
     router.back();
     toast(bill ? "Bill saved" : "Bill added");
   });
 
   return <Page title={bill ? "Edit bill" : "Add a bill"} error={save.error} footer={<Button label={bill ? "Save changes" : "Add bill"} busy={save.busy} onPress={() => void submit()} />}>
-    <Section style={{ marginTop: 6, gap: 18 }}>
+    <Section style={{ marginTop: 4, gap: 10 }}>
       {bill ? <Notice tone="blue" message="Changes apply to bills due from tomorrow. Earlier ones stay as they were." /> : null}
-      <Field label="Name" value={draft.name} onChangeText={(name) => set({ name })} maxLength={100} placeholder="For example, Rent" autoFocus={!bill} />
-      <AmountField label="Amount" value={amount} onChange={setAmount} />
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-        <View style={{ flex: 1 }}><T v="label">The amount changes each time</T><T v="meta">For bills such as electricity. The amount above is your estimate.</T></View>
-        <Toggle label="The amount changes each time" value={draft.variable} onChange={(variable) => set({ variable })} />
-      </View>
-      <CategoryField kind="out" value={draft.category} onChange={(category) => set({ category })} />
-      <View><T v="label" style={{ marginBottom: 8 }}>How often</T><View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>{repeats.map((repeat) => <Chip key={repeat} label={repeat === "custom" ? "Every few days" : repeatNames[repeat]} on={draft.repeat === repeat} onPress={() => set({ repeat })} />)}</View></View>
+      <Card>
+        <Field label="Name" value={draft.name} onChangeText={(name) => set({ name })} maxLength={100} placeholder="For example, Rent" autoFocus={!bill} />
+        <AmountField label="Amount" value={amount} onChange={setAmount} />
+        <CategoryField kind="out" value={draft.category} onChange={(category) => set({ category })} />
+        <ToggleRow title="The amount changes each time" detail="For bills such as electricity. The amount above is your estimate." value={draft.variable} onChange={(variable) => set({ variable })} />
+      </Card>
+    </Section>
+    <Section title="When it is due"><Card>
+      <Cell><Caption>How often</Caption><OnWhite value={true}><Chips>{repeats.map((repeat) => <Chip key={repeat} label={repeat === "custom" ? "Every few days" : repeatNames[repeat]} on={draft.repeat === repeat} onPress={() => set({ repeat })} />)}</Chips></OnWhite></Cell>
       {draft.repeat === "custom" ? <Field label="Days between bills" value={every} onChangeText={(text) => setEvery(text.replace(/\D/g, ""))} keyboardType="number-pad" maxLength={3} /> : null}
       <DateField label={bill ? "First due date" : "Next due date"} value={draft.firstDue} onChange={(firstDue) => set({ firstDue })} />
-      <View>
-        <DateField label="Last due date" optional placeholder="Never ends" value={draft.end} min={draft.firstDue} onChange={(end) => set({ end })} />
-        {draft.end ? <Press hitSlop={8} style={{ marginTop: 6 }} onPress={() => set({ end: null })}><T v="label" color={colors.primary}>Never ends</T></Press> : null}
-      </View>
+      <DateField label="Last due date" optional placeholder="Never ends" value={draft.end} min={draft.firstDue} onChange={(end) => set({ end })} />
+      {draft.end ? <Row title="Never ends" icon="infinite-outline" onPress={() => set({ end: null })} /> : null}
+      <Cell><Caption>Remind me</Caption><OnWhite value={true}><Chips>{DAYS.map(([day, label]) => { const on = draft.reminders.includes(day); return <Chip key={day} label={label} on={on} onPress={() => set({ reminders: on ? draft.reminders.filter((item) => item !== day) : [...draft.reminders, day] })} />; })}</Chips></OnWhite></Cell>
+    </Card></Section>
+    <Section title="How you pay it"><Card>
       <IncomeField value={draft.incomeId} onChange={(incomeId) => set({ incomeId })} />
       <AccountField label="Usually paid from" optional none="Not chosen" value={draft.preferredAccountId} onChange={(preferredAccountId) => set({ preferredAccountId })} />
-      <View><T v="label" style={{ marginBottom: 8 }}>Remind me</T><View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>{DAYS.map(([day, label]) => { const on = draft.reminders.includes(day); return <Chip key={day} label={label} on={on} onPress={() => set({ reminders: on ? draft.reminders.filter((item) => item !== day) : [...draft.reminders, day] })} />; })}</View></View>
-      <Field label="Account number or paybill name" optional value={draft.reference} onChangeText={(reference) => set({ reference })} maxLength={100} hint="When a payment message contains this, the bill is marked as paid for you." />
+      <Field label="Account number or paybill name" optional value={draft.reference} onChangeText={(reference) => set({ reference })} maxLength={100} hint="A payment message with this marks the bill as paid." />
       <Field label="Note" optional value={draft.note} onChangeText={(note) => set({ note })} multiline maxLength={500} />
-    </Section>
+    </Card></Section>
   </Page>;
 }

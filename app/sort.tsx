@@ -30,9 +30,9 @@ export default function Sort() {
     return [...found.values()].sort((a, b) => b.total - a.total);
   }, [ledger]);
   return <Page title="Sort transactions">
-    <Section style={{ marginTop: 6 }}>
-      {groups.length ? <T style={{ marginBottom: 14 }}>Say once what each of these is for. FinanceFlow files the rest, and the next ones, the same way.</T> : null}
-      <Card>{groups.length ? groups.map((group, index) => <Row key={group.key} last={index === groups.length - 1} title={group.title} left={<IconTile size={36} name={group.direction === 1 ? "arrow-down" : "arrow-up"} color={group.direction === 1 ? "#12A150" : colors.warning} tint={group.direction === 1 ? colors.successTint : colors.warningTint} />}
+    <Section style={{ marginTop: 4 }}>
+      {groups.length ? <T style={{ marginBottom: 10 }}>Say once what each of these is for. FinanceFlow files the rest, and the next ones, the same way.</T> : null}
+      <Card>{groups.length ? groups.map((group, index) => <Row key={group.key} last={index === groups.length - 1} title={group.title} left={<IconTile name={group.direction === 1 ? "arrow-down" : "arrow-up"} color={group.direction === 1 ? "#12A150" : colors.warning} tint={group.direction === 1 ? colors.successTint : colors.warningTint} />}
         detail={(group.count === 1 ? "1 time" : group.count + " times") + ", last on " + displayDate(group.last, { day: "numeric", month: "short" })} value={money(group.total * group.direction, { sign: true })} chevron onPress={() => setOpen(group)} />)
         : <Empty icon="checkmark-done-outline" title="All sorted" detail="Every transaction has a category." action="Go back" onAction={() => router.back()} />}</Card>
     </Section>
