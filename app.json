@@ -13,11 +13,19 @@
     },
     "android": {
       "package": "com.innovasure.financeflow",
+      "allowBackup": false,
       "adaptiveIcon": {
         "backgroundColor": "#FFFFFF",
         "foregroundImage": "./assets/adaptive-icon.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "softwareKeyboardLayoutMode": "resize",
+      "blockedPermissions": [
+        "android.permission.INTERNET",
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.READ_EXTERNAL_STORAGE"
+      ]
     },
     "web": {
       "favicon": "./assets/icon.png"
@@ -25,6 +33,8 @@
     "plugins": [
       "expo-router",
       "expo-font",
+      "expo-notifications",
+      "expo-secure-store",
       [
         "expo-splash-screen",
         {
@@ -32,6 +42,20 @@
           "image": "./assets/images/logo_icon.png",
           "imageWidth": 120,
           "resizeMode": "contain"
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "FinanceFlow uses the picture you choose as your photo or an account logo.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Unlock FinanceFlow with your face."
         }
       ]
     ]

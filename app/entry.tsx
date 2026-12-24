@@ -1,0 +1,75 @@
+import React, { useState } from "react";
+import { View } from "react-native";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { MovementMark } from "../components/marks";
+import { CategorySheet } from "../components/pickers";
+import { Button, Card, Empty, Row, Section, T } from "../components/ui/kit";
+import { Page, useMoney } from "../components/ui/screen";
+import { Confirm, OptionSheet } from "../components/ui/sheet";
+import { AccountMark } from "../components/marks";
+import { useAppStore } from "../lib/AppStore";
+import { displayDate } from "../lib/calendar";
+import { classificationNames, project } from "../lib/ledger";
+import { colors } from "../lib/theme";
+import { toast } from "../lib/toast";
+import { activeAccounts, movementTime, movementType } from "../lib/view";
+
+export default function EntryPage() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { ledger, date, dispatch } = useAppStore();
+  const { money } = useMoney();
+  const router = useRouter();
+  const [sorting, setSorting] = useState(false);
+  const [moving, setMoving] = useState(false);
+  const [removing, setRemoving] = useState(false);
+  const item = project(ledger, date).movements.find((movement) => movement.id === id);
+  const entry = ledger.entries.find((candidate) => candidate.id === item?.entryId);
+  if (!item || !entry) return <Page title="Transaction"><Section><Card><Empty icon="receipt-outline" title="This transaction was removed" detail="Your balances no longer include it." action="Go back" onAction={() => router.back()} /></Card></Section></Page>;
+
+  const account = (accountId: string) => ledger.accounts.find((candidate) => candidate.id === accountId);
+  const editable = entry.type === "activity" && !account(entry.accountId)?.archived;
+  const sortable = editable && (entry.kind === "expense" || entry.kind === "money-in");
+  const direction = entry.type === "activity" ? entry.direction : -1;
+  const setCategory = (category: string) => {
+    if (entry.type !== "activity") return;
+    const { accountId, date: day, kind, amount, note, title = "" } = entry;
+    dispatch({ type: "edit-activity", entryId: entry.id, accountId, date: day, kind, category, amount, direction: entry.direction, note, title }).then(() => {
+      if (!entry.sms || title.length < 2) return toast("Filed under " + category);
+      toast("Filed under " + category, { label: "Always for " + (title.length > 16 ? title.slice(0, 15) + "…" : title), run: () => void dispatch({ type: "save-rule", input: { match: title, category, direction: entry.direction, toAccountId: null, billId: null } }) });
+    }).catch((error: Error) => toast(error.message));
+  };
+  const others = activeAccounts(ledger, date).filter((candidate) => candidate.id !== entry.accountId);
+  const shown = item.kind === "transfer" ? item.amount : item.amount;
+  const details: { title: string; value: string }[] = [
+    { title: "Date", value: displayDate(item.date) + (movementTime(item) ? ", " + movementTime(item) : "") },
+    ...(entry.type === "transfer" ? [{ title: "Fee", value: money(entry.fee) }] : []),
+    ...(entry.ref || (entry.type === "payment" && entry.reference) ? [{ title: "Reference", value: entry.ref || (entry.type === "payment" ? entry.reference : "") }] : []),
+    { title: "Added", value: entry.sms ? "From a message" : "By you" },
+  ];
+  return <Page title="Transaction">
+    <View style={{ alignItems: "center", paddingVertical: 20, gap: 4, paddingHorizontal: 24 }}>
+      <MovementMark item={item} size={56} />
+      <T v="heading" center style={{ marginTop: 10 }}>{item.snapshotId ? "Balance update" : item.title}</T>
+      <T v="display" num color={item.kind !== "transfer" && shown > 0 ? colors.success : colors.ink}>{money(shown, { sign: item.kind !== "transfer" })}</T>
+      <T v="meta">{item.kind === "transfer" ? "Between your accounts" : item.kind === "bill" ? "Bill payment" : classificationNames[item.kind]}</T>
+    </View>
+    <Section style={{ marginTop: 4 }}><Card>
+      {item.kind === "transfer" ? null : <Row title="Category" value={movementType(item)} valueColor={!item.category && sortable ? colors.warning : undefined} chevron={sortable} onPress={sortable ? () => setSorting(true) : undefined} />}
+      {[entry.accountId, ...(entry.type === "transfer" ? [entry.toId] : [])].map((accountId, index) => { const found = account(accountId); return found ? <Row key={accountId} left={<AccountMark account={found} size={34} />} title={found.name} detail={entry.type === "transfer" ? (index ? "To" : "From") : "Account"} chevron onPress={() => router.push({ pathname: "/account", params: { id: accountId } })} /> : null; })}
+      {details.map((detail, index) => <Row key={detail.title} title={detail.title} value={detail.value} last={index === details.length - 1 && !item.note} />)}
+      {item.note ? <Row title="Note" detail={item.note} lines={6} last /> : null}
+    </Card></Section>
+    <Section style={{ gap: 10 }}>
+      {item.snapshotId ? <Button kind="soft" icon="help-buoy-outline" label="Explain this difference" onPress={() => router.push({ pathname: "/check-in", params: { snapshotId: entry.id } })} /> : null}
+      {editable ? <Button kind="soft" icon="create-outline" label="Edit" onPress={() => router.push({ pathname: "/record", params: { entryId: entry.id } })} /> : null}
+      {editable && others.length ? <Button kind="soft" icon="swap-horizontal" label="This was between my own accounts" onPress={() => setMoving(true)} /> : null}
+      <Button kind="plain" icon="trash-outline" label="Remove" onPress={() => setRemoving(true)} />
+    </Section>
+    <CategorySheet open={sorting} kind={direction === 1 ? "in" : "out"} value={item.category} onClose={() => setSorting(false)} onPick={setCategory} />
+    <OptionSheet open={moving} title={direction === 1 ? "It came from" : "It went to"} onClose={() => setMoving(false)} options={others.map((candidate) => ({ key: candidate.id, label: candidate.name, left: <AccountMark account={candidate} size={34} /> }))}
+      onPick={(otherId) => void dispatch({ type: "to-transfer", entryId: entry.id, otherId }).then(() => toast("Changed to a transfer"), (error: Error) => toast(error.message))} />
+    <Confirm open={removing} title="Remove this?" danger action="Remove" onClose={() => setRemoving(false)}
+      message={item.snapshotId ? "The whole balance update goes, and the account returns to the balance worked out from its activity." : "The account balance changes as if this never happened." + (entry.sms ? " It will not be added again from your messages." : "")}
+      onConfirm={async () => { await dispatch({ type: "void-entry", entryId: entry.id }); router.back(); toast("Removed"); }} />
+  </Page>;
+}

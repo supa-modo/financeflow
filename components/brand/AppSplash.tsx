@@ -1,7 +1,6 @@
 import React, { useEffect, useRef } from "react";
 import { Animated, Easing, Image, Platform, StyleSheet } from "react-native";
 import * as SplashScreen from "expo-splash-screen";
-import { Text } from "../Text";
 
 const logo = require("../../assets/images/logo_vertical.png");
 
@@ -24,14 +23,14 @@ export function AppSplash({ onFinish }: AppSplashProps) {
     const animation = Animated.sequence([
       Animated.timing(intro, {
         toValue: 1,
-        duration: 480,
+        duration: 360,
         easing: Easing.out(Easing.cubic),
         useNativeDriver,
       }),
-      Animated.delay(760),
+      Animated.delay(320),
       Animated.timing(screen, {
         toValue: 0,
-        duration: 460,
+        duration: 260,
         easing: Easing.inOut(Easing.cubic),
         useNativeDriver,
       }),
@@ -83,7 +82,6 @@ export function AppSplash({ onFinish }: AppSplashProps) {
           style={styles.logo}
         />
       </Animated.View>
-     
     </Animated.View>
   );
 }
@@ -99,16 +97,5 @@ const styles = StyleSheet.create({
   logo: {
     width: LOGO_WIDTH,
     height: LOGO_WIDTH / LOGO_ASPECT,
-  },
-  footer: {
-    position: "absolute",
-    bottom: 56,
-  },
-  footerText: {
-    fontSize: 11,
-    lineHeight: 16,
-    letterSpacing: 0.2,
-    color: "#98A2B3",
-    fontFamily: "GoogleSansFlex-Medium",
   },
 });
