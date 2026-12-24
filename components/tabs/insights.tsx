@@ -13,8 +13,8 @@ import { Donut, toSlices } from "../charts/donut";
 import { LineChart } from "../charts/line";
 import { CategoryMark } from "../marks";
 import { MonthSwitch } from "../month";
-import { Bar, Card, Empty, IconTile, Press, Row, Section, Segments, T } from "../ui/kit";
-import { TabPage, useMoney } from "../ui/screen";
+import { Bar, Card, Cell, Empty, Figures, Icon, Press, Row, Section, Segments, T } from "../ui/kit";
+import { HeroFigure, TabPage, useMoney } from "../ui/screen";
 
 export function InsightsTab() {
   const { ledger, date } = useAppStore();
@@ -43,16 +43,11 @@ export function InsightsTab() {
   const openCategory = (category: string) => router.push({ pathname: "/activity", params: { month, category } });
 
   return <TabPage title="Insights" right={<MonthSwitch onDark month={month} onChange={setMonth} max={date} />}
-    hero={ledger.entries.length ? <>
-      <T v="label" color="rgba(255,255,255,0.8)">{current ? "Net so far in " + monthName(month, false) : (flow.net < 0 ? "Overspent in " : "Kept in ") + monthName(month, false)}</T>
-      <T v="display" num color={colors.white} numberOfLines={1} fit={18} style={{ marginTop: 2 }}>{money(current ? flow.net : Math.abs(flow.net))}</T>
-    </> : undefined}
-    float={ledger.entries.length ? <View style={{ flexDirection: "row", paddingVertical: 15 }}>
-      {([["Money in", flow.income, colors.success], ["Money out", flow.spending, colors.ink]] as const).map(([label, value, color], index) => <View key={label} style={{ flex: 1, paddingHorizontal: 16, borderLeftWidth: index ? 1 : 0, borderLeftColor: colors.line }}><T v="meta">{label}</T><T v="heading" num color={color} numberOfLines={1} fit={14} style={{ marginTop: 2 }}>{money(value)}</T></View>)}
-    </View> : undefined}>
-    {!ledger.entries.length ? <Section index={0}><Card><Empty icon="pie-chart-outline" title="Nothing to show yet" detail="Charts appear once you have accounts and activity." /></Card></Section> : <>
-      {flow.spending || flow.income ? <Section index={1} style={{ marginTop: 18 }}><Card padded style={{ paddingVertical: 13 }}>
-        <T v="label" style={{ lineHeight: 20 }}>{hidden ? "Amounts are hidden." : [
+    hero={ledger.entries.length ? <HeroFigure label={current ? "Net so far in " + monthName(month, false) : (flow.net < 0 ? "Overspent in " : "Kept in ") + monthName(month, false)} value={money(current ? flow.net : Math.abs(flow.net))} /> : undefined}
+    float={ledger.entries.length ? <Figures items={[{ label: "Money in", value: money(flow.income), color: colors.success }, { label: "Money out", value: money(flow.spending) }]} /> : undefined}>
+    {!ledger.entries.length ? <Section index={0} style={{ marginTop: 16 }}><Card><Empty icon="pie-chart-outline" title="Nothing to show yet" detail="Charts appear once you have accounts and activity." /></Card></Section> : <>
+      {flow.spending || flow.income ? <Section index={1} style={{ marginTop: 14 }}><Card padded style={{ paddingVertical: 11, flexDirection: "row", gap: 9 }}>
+        <Icon name="sparkles" size={14} color={colors.primary} /><T color={colors.body} style={{ flex: 1 }}>{hidden ? "Amounts are hidden." : [
           saved === null || (current && saved < 0) ? "" : saved >= 0 ? `You kept ${percent(saved)} of what came in.` : "You spent more than came in.",
           change === null || current ? "" : `Spending was ${percent(Math.abs(change))} ${change < 0 ? "lower" : "higher"} than in ${monthName(before.month, false)}.`,
           categories[0] ? `${categories[0].label} took the most, at ${percent(categories[0].amount / flow.spending)}.` : "",
@@ -63,28 +58,28 @@ export function InsightsTab() {
 
       <Section title={"Spending in " + monthName(month, false)} index={3}><Card>
         {slices.length ? <>
-          <View style={{ padding: 16 }}><Donut key={month} slices={slices} caption="Spent" format={money} onOpen={(key) => { if (key !== "rest") openCategory(key); }} /></View>
-          <View style={{ borderTopWidth: 1, borderTopColor: colors.line }}>{(all ? categories : categories.slice(0, 5)).map(({ label, amount, count }) => {
+          <Cell><Donut key={month} slices={slices} caption="Spent" format={money} onOpen={(key) => { if (key !== "rest") openCategory(key); }} /></Cell>
+          {(all ? categories : categories.slice(0, 5)).map(({ label, amount, count }) => {
             const was = previous.get(label);
-            return <Press key={label} dim={0.7} accessibilityLabel={`${label}, ${money(amount)}`} onPress={() => openCategory(label)} style={{ flexDirection: "row", gap: 12, alignItems: "center", paddingHorizontal: 14, paddingVertical: 10 }}>
-              <CategoryMark name={label === "Not sorted" ? "" : label} size={34} tone={slices.find(({ key }) => key === label)?.color ?? "#667085"} />
-              <View style={{ flex: 1, gap: 6 }}>
+            return <Press key={label} dim={0.7} accessibilityLabel={`${label}, ${money(amount)}`} onPress={() => openCategory(label)} ><Cell style={{ flexDirection: "row", gap: 11, alignItems: "center", paddingHorizontal: 13, paddingVertical: 9 }}>
+              <CategoryMark name={label === "Not sorted" ? "" : label} tone={slices.find(({ key }) => key === label)?.color ?? "#667085"} />
+              <View style={{ flex: 1, gap: 5 }}>
                 <View style={{ flexDirection: "row" }}><T v="row" numberOfLines={1} style={{ flex: 1 }}>{label}</T><T v="row" num>{money(amount)}</T></View>
-                <Bar share={amount / categories[0]!.amount} height={5} color={slices.find(({ key }) => key === label)?.color ?? "#98A2B3"} />
+                <Bar share={amount / categories[0]!.amount} color={slices.find(({ key }) => key === label)?.color ?? "#98A2B3"} />
                 <T v="tag">{count === 1 ? "1 time" : count + " times"}{was && !current && !hidden ? ` · ${money(Math.abs(amount - was))} ${amount < was ? "less" : "more"} than the month before` : ""}</T>
               </View>
-            </Press>;
+            </Cell></Press>;
           })}
-          {categories.length > 5 ? <Press onPress={() => setAll(!all)} style={{ alignItems: "center", paddingVertical: 13 }}><T v="label" color={colors.primary}>{all ? "Show less" : `Show all ${categories.length}`}</T></Press> : null}</View>
+          {categories.length > 5 ? <Press onPress={() => setAll(!all)} ><Cell style={{ alignItems: "center", paddingVertical: 11 }}><T v="label" color={colors.primary}>{all ? "Show less" : `Show all ${categories.length}`}</T></Cell></Press> : null}
         </> : <Empty icon="receipt-outline" title="No spending recorded" detail={`Nothing was spent in ${monthName(month, false)}.`} />}
       </Card></Section>
 
-      {places.length ? <Section title="Where it went" index={4}><Card>{places.map(({ label, amount, count }, index) => <Row key={label} last={index === places.length - 1} left={<IconTile name="storefront-outline" size={36} />} title={label}
+      {places.length ? <Section title="Where it went" index={4}><Card>{places.map(({ label, amount, count }, index) => <Row key={label} last={index === places.length - 1} icon="storefront-outline" tone="#EA7317" title={label}
         detail={count === 1 ? "1 payment" : count + " payments"} value={money(amount)} onPress={() => router.push({ pathname: "/activity", params: { month, q: label } })} />)}</Card></Section> : null}
 
       <Section title="Balance over time" index={5}><Card padded>
         <LineChart dates={chart.dates} values={chart.values} hidden={hidden} format={money} summary={hidden ? "Balance over time" : `Total balance from ${displayDate(chart.dates[0]!)} to today, now ${money(chart.values.at(-1)!)}`} />
-        <View style={{ marginTop: 14 }}><Segments items={[...ranges]} value={range} onChange={setRange} /></View>
+        <View style={{ marginTop: 12 }}><Segments items={[...ranges]} value={range} onChange={setRange} /></View>
       </Card></Section>
     </>}
   </TabPage>;

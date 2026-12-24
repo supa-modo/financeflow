@@ -17,8 +17,8 @@ const PROVIDERS: [RegExp, string, string][] = [
 ];
 const providerMark = (name: string) => PROVIDERS.find(([pattern]) => pattern.test(name));
 
-export function ProviderMark({ provider, type, size = 40, uri }: { provider: string; type: AccountRecord["type"]; size?: number; uri?: string }) {
-  const corner = size * 0.32;
+export function ProviderMark({ provider, type, size = 32, uri }: { provider: string; type: AccountRecord["type"]; size?: number; uri?: string }) {
+  const corner = size * 0.3;
   if (uri) return <Image source={{ uri }} resizeMode="cover" accessibilityIgnoresInvertColors style={{ width: size, height: size, borderRadius: corner, backgroundColor: colors.fill }} />;
   const mark = type === "cash" ? undefined : providerMark(provider);
   if (!mark) return <IconTile square name={ACCOUNT_TYPES[type].icon} color={ACCOUNT_TYPES[type].color} tint={ACCOUNT_TYPES[type].tint} size={size} />;
@@ -33,7 +33,7 @@ export function AccountMark({ account, size }: { account: AccountRecord; size?: 
   return <ProviderMark provider={account.provider || account.name} type={account.type} size={size} uri={images[account.id]} />;
 }
 
-export function Avatar({ size = 40 }: { size?: number }) {
+export function Avatar({ size = 32 }: { size?: number }) {
   const { images, ledger } = useAppStore();
   if (images.avatar) return <Image source={{ uri: images.avatar }} style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: colors.fill }} />;
   const initials = ledger.profile.name.split(/\s+/).filter(Boolean).slice(0, 2).map((word) => word[0]!.toUpperCase()).join("");
@@ -52,13 +52,13 @@ const CATEGORY: Record<string, [IconName, string]> = {
 };
 export const categoryColor = (name: string) => CATEGORY[name]?.[1] ?? "#667085";
 
-export function CategoryMark({ name, size = 38, tone }: { name: string; size?: number; tone?: string }) {
+export function CategoryMark({ name, size = 32, tone }: { name: string; size?: number; tone?: string }) {
   const [icon, own] = CATEGORY[name] ?? (name ? ["pricetag-outline", "#667085"] as const : ["help-outline", "#935008"] as const);
   const color = tone ?? own;
   return <IconTile name={icon} color={color} tint={color + "18"} size={size} />;
 }
 
-export function MovementMark({ item, size = 38 }: { item: Movement; size?: number }) {
+export function MovementMark({ item, size = 32 }: { item: Movement; size?: number }) {
   if (item.kind === "transfer") return <IconTile name="swap-horizontal" color={colors.primary} tint={colors.primaryTint} size={size} />;
   if (item.kind === "correction") return <IconTile name="construct-outline" color="#667085" tint={colors.fill} size={size} />;
   if (item.kind === "investment") return <IconTile name="trending-up-outline" color="#0891B2" tint="#E5F6FA" size={size} />;

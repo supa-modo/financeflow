@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { CategoryField, IncomeField } from "../components/pickers";
-import { AmountField, Button, Notice, Press, Section, T } from "../components/ui/kit";
+import { AmountField, Button, Card, Notice, Press, Row, Section, T } from "../components/ui/kit";
 import { Page, useMoney } from "../components/ui/screen";
 import { Confirm, useSave } from "../components/ui/sheet";
 import { useAppStore } from "../lib/AppStore";
@@ -11,7 +11,6 @@ import { inputFromMinor, minorFromText } from "../lib/ledger";
 import { requireThat } from "../lib/ledger-schema";
 import { monthEnd, movementsBetween, spendingByCategory } from "../lib/plan";
 import { toast } from "../lib/toast";
-import { colors } from "../lib/theme";
 
 export default function BudgetPage() {
   const { id, category: given } = useLocalSearchParams<{ id?: string; category?: string }>();
@@ -38,13 +37,15 @@ export default function BudgetPage() {
     toast("Budget saved");
   });
   return <Page title={budget ? "Edit budget" : "Add a budget"} error={save.error} footer={<Button label="Save budget" busy={save.busy} onPress={() => void submit()} />}>
-    <Section style={{ marginTop: 6, gap: 18 }}>
-      <CategoryField kind="out" value={category} onChange={setCategory} />
-      <AmountField label="Monthly limit" value={limit} onChange={setLimit} />
-      {usual ? <Press onPress={() => setLimit(formatAmountInput(inputFromMinor(usual)))}><Notice tone="blue" message={`You usually spend ${money(usual)} a month on this. Tap to use it.`} /></Press> : null}
-      <IncomeField value={incomeId} onChange={setIncomeId} />
-      {ledger.bills.some((bill) => bill.revisions.at(-1)!.details.category === category && bill.revisions.at(-1)!.status === "active") ? <T v="meta" color={colors.muted}>Bills in this category count towards the budget when you pay them, and are also listed on their own in your income plan.</T> : null}
-      {budget ? <Button kind="plain" icon="trash-outline" label="Delete budget" onPress={() => setRemoving(true)} /> : null}
+    <Section style={{ marginTop: 4, gap: 10 }}>
+      <Card>
+        <CategoryField kind="out" value={category} onChange={setCategory} />
+        <AmountField label="Monthly limit" value={limit} onChange={setLimit} />
+        <IncomeField value={incomeId} onChange={setIncomeId} />
+      </Card>
+      {usual ? <Press onPress={() => setLimit(formatAmountInput(inputFromMinor(usual)))}><Notice tone="blue" icon="sparkles" message={`You usually spend ${money(usual)} a month on this. Tap to use it.`} /></Press> : null}
+      {ledger.bills.some((bill) => bill.revisions.at(-1)!.details.category === category && bill.revisions.at(-1)!.status === "active") ? <T v="meta" style={{ paddingHorizontal: 2 }}>Bills in this category count towards the budget when you pay them, and are also listed on their own in your income plan.</T> : null}
+      {budget ? <Card><Row danger icon="trash-outline" title="Delete budget" onPress={() => setRemoving(true)} /></Card> : null}
     </Section>
     <Confirm open={removing} title="Delete this budget?" message="Your spending stays. Only the limit goes." action="Delete" danger onClose={() => setRemoving(false)} onConfirm={async () => { await dispatch({ type: "remove", list: "budgets", id: budget!.id }); router.back(); toast("Budget deleted"); }} />
   </Page>;

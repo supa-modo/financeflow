@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { BackHandler, KeyboardAvoidingView, Platform, ScrollView, View } from "react-native";
+import { BackHandler, ScrollView, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAppStore } from "../../lib/AppStore";
@@ -9,13 +9,15 @@ import { colors } from "../../lib/theme";
 import { MIN_PASSWORD_LENGTH } from "../../lib/validation";
 import { Avatar } from "../marks";
 import { RestoreFlow } from "../restore-flow";
-import { Button, Field, Notice, T } from "../ui/kit";
+import { Button, Card, Field, Notice, T } from "../ui/kit";
+import { useKeyboard } from "../ui/keyboard";
 import { useSave } from "../ui/sheet";
 
 /** Covers the app while it is locked, so the page underneath is still there afterwards. */
 export function LockScreen() {
   const { ledger, unlock, unlockWithFingerprint, resetWithFingerprint, eraseAll } = useAppStore();
   const insets = useSafeAreaInsets();
+  const { lift } = useKeyboard();
   const save = useSave();
   const [password, setPassword] = useState("");
   const [next, setNext] = useState("");
@@ -28,12 +30,12 @@ export function LockScreen() {
   }, []);
   const submit = () => save.run(() => unlock(password));
   const go = (to: typeof view) => { save.clear(); setView(to); };
-  return <KeyboardAvoidingView accessibilityViewIsModal style={{ position: "absolute", inset: 0, backgroundColor: colors.canvas }} behavior={Platform.OS === "web" ? undefined : "padding"}>
+  return <View accessibilityViewIsModal style={{ position: "absolute", inset: 0, backgroundColor: colors.canvas, paddingBottom: lift }}>
     <StatusBar style="dark" />
-    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, justifyContent: "center", width: "100%", maxWidth: 420, alignSelf: "center", paddingHorizontal: 24, paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24, gap: 16 }}>
+    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, justifyContent: "center", width: "100%", maxWidth: 380, alignSelf: "center", paddingHorizontal: 24, paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24, gap: 10 }}>
       {view === "unlock" ? <>
-        <View style={{ alignItems: "center", gap: 4, marginBottom: 10 }}><Avatar size={76} /><T v="title" center style={{ marginTop: 12 }}>Welcome back, {ledger.profile.name.split(" ")[0]}</T><T center>Enter your password to open FinanceFlow.</T></View>
-        <Field label="Password" secure value={password} onChangeText={setPassword} autoComplete="current-password" onSubmitEditing={() => void submit()} returnKeyType="go" />
+        <View style={{ alignItems: "center", gap: 2, marginBottom: 10 }}><Avatar size={56} /><T v="title" center style={{ marginTop: 12 }}>Welcome back, {ledger.profile.name.split(" ")[0]}</T><T center>Enter your password to open FinanceFlow.</T></View>
+        <Card><Field label="Password" secure value={password} onChangeText={setPassword} autoComplete="current-password" onSubmitEditing={() => void submit()} returnKeyType="go" /></Card>
         <Notice message={save.error} />
         <Button label="Unlock" busy={save.busy} disabled={!password} onPress={() => void submit()} />
         {fingerprint ? <Button kind="soft" icon="finger-print-outline" label="Use fingerprint" onPress={() => void save.run(unlockWithFingerprint)} /> : null}
@@ -42,7 +44,7 @@ export function LockScreen() {
         <T v="title">Forgot your password?</T>
         {fingerprint ? <>
           <T>Choose a new one, then confirm with your fingerprint.</T>
-          <Field label="New password" secure value={next} onChangeText={setNext} hint={`At least ${MIN_PASSWORD_LENGTH} characters`} />
+          <Card><Field label="New password" secure value={next} onChangeText={setNext} hint={`At least ${MIN_PASSWORD_LENGTH} characters`} /></Card>
           <Notice message={save.error} />
           <Button label="Set new password" busy={save.busy} disabled={!next} onPress={() => void save.run(async () => { requireThat(next.length >= MIN_PASSWORD_LENGTH, `Use at least ${MIN_PASSWORD_LENGTH} characters.`); await resetWithFingerprint(next); })} />
         </> : <T>Your password is only on this phone, so it cannot be sent to you. You can erase this phone’s copy and restore a backup, if you know that backup’s password.</T>}
@@ -56,7 +58,7 @@ export function LockScreen() {
         <Button kind="plain" label="Back" onPress={() => go("forgot")} />
       </>}
     </ScrollView>
-  </KeyboardAvoidingView>;
+  </View>;
 }
 
 /** Shown when the saved data cannot be read. */
@@ -65,7 +67,7 @@ export function StorageProblem() {
   const insets = useSafeAreaInsets();
   const save = useSave();
   const [view, setView] = useState<"start" | "restore" | "erase">("start");
-  return <ScrollView keyboardShouldPersistTaps="handled" style={{ flex: 1, backgroundColor: colors.canvas }} contentContainerStyle={{ flexGrow: 1, justifyContent: "center", width: "100%", maxWidth: 420, alignSelf: "center", padding: 24, paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24, gap: 14 }}>
+  return <ScrollView keyboardShouldPersistTaps="handled" style={{ flex: 1, backgroundColor: colors.canvas }} contentContainerStyle={{ flexGrow: 1, justifyContent: "center", width: "100%", maxWidth: 380, alignSelf: "center", padding: 24, paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24, gap: 14 }}>
     <T v="title">Your data could not be opened</T>
     {view === "start" ? <>
       <T>Nothing has been deleted. Try again first. If it keeps happening, restore a backup.</T>

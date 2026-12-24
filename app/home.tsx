@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { BackHandler, Platform, StyleSheet, View } from "react-native";
+import { BackHandler, Platform, Pressable, StyleSheet, View } from "react-native";
+import Animated, { Easing, useAnimatedStyle, withTiming } from "react-native-reanimated";
 import { useFocusEffect, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -8,7 +9,7 @@ import { HomeTab } from "../components/tabs/home";
 import { InsightsTab } from "../components/tabs/insights";
 import { PlanTab } from "../components/tabs/plan";
 import { Icon, Press, T, type IconName } from "../components/ui/kit";
-import { OptionSheet } from "../components/ui/sheet";
+import { TileSheet } from "../components/ui/sheet";
 import { colors, font } from "../lib/theme";
 import { setTab, useTabs, type Tab } from "../lib/tabs";
 import { toast } from "../lib/toast";
@@ -44,42 +45,43 @@ export default function Home() {
   const [adding, setAdding] = useState(false);
   useBackToExit(tab);
   useEffect(() => { setVisited((list) => (list.includes(tab) ? list : [...list, tab])); }, [tab]);
-  const button = ({ key, label, icon, on }: typeof TABS[number]) => {
-    const active = key === tab;
-    return <Press key={key} haptic accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{ selected: active }} aria-selected={active} onPress={() => setTab(key)} style={styles.tab}>
-      <Icon name={active ? on : icon} size={22} color={active ? colors.primary : colors.faint} />
-      <T v="tag" color={active ? colors.primary : colors.faint} style={{ fontSize: 10.5, fontFamily: active ? font.semibold : font.medium }}>{label}</T>
-    </Press>;
-  };
   return <View style={{ flex: 1, backgroundColor: colors.white }}>
     <StatusBar style="light" />
     <View style={{ flex: 1 }}>
       {TABS.map(({ key, screen: Screen }) => key === tab || visited.includes(key) ? <View key={key} style={{ flex: 1, display: key === tab ? "flex" : "none" }}
         accessibilityElementsHidden={key !== tab} importantForAccessibility={key === tab ? "auto" : "no-hide-descendants"}><Screen /></View> : null)}
     </View>
-    <View style={[styles.dock, { paddingBottom: Math.max(insets.bottom, 8) }]}>
-      <View accessibilityRole="tablist" style={styles.bar}>
-        {TABS.slice(0, 2).map(button)}
-        <View style={styles.tab}><Press haptic accessibilityLabel="Add a transaction" onPress={() => setAdding(true)} style={styles.add}><Icon name="add" size={28} color={colors.white} /></Press></View>
-        {TABS.slice(2).map(button)}
-      </View>
+    <View style={[styles.dock, { paddingBottom: insets.bottom }]}>
+      <Press accessibilityLabel="Add a transaction" onPress={() => setAdding(true)} style={styles.add}><Icon name="add" size={22} color={colors.white} /></Press>
+      <View accessibilityRole="tablist" style={styles.bar}>{TABS.map((item) => <TabButton key={item.key} item={item} active={item.key === tab} />)}</View>
     </View>
-    <OptionSheet open={adding} title="Add" onClose={() => setAdding(false)}
+    <TileSheet open={adding} title="Add" onClose={() => setAdding(false)}
       onPick={(key) => (key === "check" ? router.push("/check-in") : key === "bill" ? router.push("/edit-bill") : key === "account" ? router.push("/edit-account") : router.push({ pathname: "/record", params: { kind: key } }))}
       options={[
-        { key: "out", label: "Money out", detail: "Something you paid for", icon: "arrow-up-circle-outline" },
-        { key: "in", label: "Money in", detail: "Salary, a gift or any other income", icon: "arrow-down-circle-outline" },
-        { key: "move", label: "Transfer", detail: "Between your own accounts", icon: "swap-horizontal-outline" },
-        { key: "check", label: "Update a balance", detail: "Enter what an account holds right now", icon: "refresh-circle-outline" },
-        { key: "bill", label: "New bill", detail: "Rent, electricity, internet and others", icon: "document-text-outline" },
-        { key: "account", label: "New account", detail: "Bank, M-Pesa, money market, SACCO or cash", icon: "wallet-outline" },
+        { key: "out", label: "Money out", icon: "arrow-up", tone: "#1668E3" },
+        { key: "in", label: "Money in", icon: "arrow-down", tone: "#12A150" },
+        { key: "move", label: "Transfer", icon: "swap-horizontal", tone: "#8B5CF6" },
+        { key: "check", label: "Update a balance", icon: "refresh", tone: "#0891B2" },
+        { key: "bill", label: "New bill", icon: "document-text-outline", tone: "#EA7317" },
+        { key: "account", label: "New account", icon: "wallet-outline", tone: "#DB2777" },
       ]} />
   </View>;
 }
 
+/** The mark behind the chosen tab grows out from the middle, as in Google's own apps. */
+function TabButton({ item: { key, label, icon, on }, active }: { item: typeof TABS[number]; active: boolean }) {
+  const mark = useAnimatedStyle(() => ({ opacity: withTiming(active ? 1 : 0, { duration: 140 }), transform: [{ scaleX: withTiming(active ? 1 : 0.4, { duration: 220, easing: Easing.out(Easing.cubic) }) }] }));
+  return <Pressable accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{ selected: active }} aria-selected={active} onPress={() => setTab(key)} style={styles.tab}>
+    <View style={styles.mark}><Animated.View style={[StyleSheet.absoluteFill, styles.markOn, mark]} /><Icon name={active ? on : icon} size={18} color={active ? colors.primaryDark : colors.muted} /></View>
+    <T v="tag" color={active ? colors.ink : colors.muted} style={active && { fontFamily: font.semibold }}>{label}</T>
+  </Pressable>;
+}
+
 const styles = StyleSheet.create({
-  dock: { backgroundColor: colors.white, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.lineStrong, paddingTop: 5 },
-  bar: { flexDirection: "row", height: 50, width: "100%", maxWidth: 520, alignSelf: "center" },
-  tab: { flex: 1, alignItems: "center", justifyContent: "center", gap: 3 },
-  add: { width: 50, height: 50, borderRadius: 25, marginTop: -16, alignItems: "center", justifyContent: "center", backgroundColor: colors.primary, boxShadow: "0 6px 16px rgba(11,95,240,0.35)" },
+  dock: { backgroundColor: colors.white, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
+  bar: { flexDirection: "row", height: 56, width: "100%", maxWidth: 520, alignSelf: "center" },
+  tab: { flex: 1, alignItems: "center", justifyContent: "center", gap: 2 },
+  mark: { width: 50, height: 25, alignItems: "center", justifyContent: "center" },
+  markOn: { borderRadius: 13, backgroundColor: "#DCE8FF" },
+  add: { position: "absolute", right: 16, top: -60, width: 46, height: 46, borderRadius: 15, alignItems: "center", justifyContent: "center", backgroundColor: colors.primary, boxShadow: "0 5px 14px rgba(11,95,240,0.32)" },
 });

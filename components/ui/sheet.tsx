@@ -1,79 +1,89 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Keyboard, Modal, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type LayoutChangeEvent } from "react-native";
-import { Gesture, GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler";
+import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { BackHandler, Keyboard, Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from "react-native";
+import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, { Easing, runOnJS, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAppStore } from "../../lib/AppStore";
 import { addDays, addMonths, displayDate, monthStart, dateValue } from "../../lib/calendar";
-import { failure } from "../../lib/haptics";
 import { colors, radius } from "../../lib/theme";
 import { onToast, type Toast } from "../../lib/toast";
-import { Button, Field, Icon, Picker, Press, T, type IconName } from "./kit";
+import { Button, Card, Field, Icon, IconButton, IconTile, OnWhite, Picker, Press, Row, T, type IconName } from "./kit";
+import { useKeyboard, useReveal } from "./keyboard";
 
-/** How far a sheet must rise to clear the keyboard, whether or not Android already shrank the window for it. */
-function useKeyboardLift(active: boolean, bottomInset: number) {
-  const [keyboard, setKeyboard] = useState(0);
-  const [height, setHeight] = useState(0);
-  const tallest = useRef(0);
-  useEffect(() => {
-    if (!active || Platform.OS === "web") return;
-    const show = Keyboard.addListener("keyboardDidShow", (event) => setKeyboard(event.endCoordinates.height));
-    const hide = Keyboard.addListener("keyboardDidHide", () => setKeyboard(0));
-    return () => { show.remove(); hide.remove(); setKeyboard(0); };
-  }, [active]);
-  const onLayout = useCallback((event: LayoutChangeEvent) => {
-    const next = event.nativeEvent.layout.height;
-    tallest.current = Math.max(tallest.current, next);
-    setHeight(next);
-  }, []);
-  const reach = keyboard + (Platform.OS === "android" ? bottomInset : 0);
-  return { typing: keyboard > 0, height, onLayout, lift: keyboard ? Math.max(0, Math.round(reach - Math.max(0, tallest.current - height))) : 0 };
+// Sheets draw inside the app's own window. A separate Android window reacts to the keyboard in its own way, which used to leave a gap.
+let layers: [string, React.ReactNode][] = [];
+const watchers = new Set<() => void>();
+const place = (id: string, node: React.ReactNode) => {
+  const others = layers.filter(([key]) => key !== id);
+  if (!node && others.length === layers.length) return;
+  layers = !node ? others : others.length === layers.length ? [...layers, [id, node]] : layers.map((layer) => (layer[0] === id ? [id, node] : layer));
+  watchers.forEach((tell) => tell());
+};
+const watch = (tell: () => void) => { watchers.add(tell); return () => { watchers.delete(tell); }; };
+const useLayers = () => useSyncExternalStore(watch, () => layers, () => layers);
+export const useSheetOpen = () => useLayers().length > 0;
+export const SheetHost = () => <>{useLayers().map(([id, node]) => <View key={id} style={StyleSheet.absoluteFill}>{node}</View>)}</>;
+
+type SheetProps = { open: boolean; title: string; detail?: string; onClose: () => void; children: React.ReactNode; /** Gives the sheet a steady height and leaves scrolling to its content. */ tall?: boolean };
+export function Sheet(props: SheetProps) {
+  const id = useId();
+  const { status } = useAppStore();
+  const visible = props.open && status !== "locked";
+  const [mounted, setMounted] = useState(visible);
+  if (visible && !mounted) setMounted(true);
+  useLayoutEffect(() => { place(id, mounted ? <Panel {...props} open={visible} onGone={() => setMounted(false)} /> : null); });
+  useEffect(() => () => place(id, null), [id]);
+  return null;
 }
 
-export function Sheet({ open, title, onClose, children, scroll }: { open: boolean; title: string; onClose: () => void; children: React.ReactNode; scroll?: boolean }) {
-  const { status } = useAppStore();
+const ease = Easing.bezier(0.2, 0, 0, 1);
+function Panel({ open, title, detail, onClose, children, tall, onGone }: SheetProps & { onGone: () => void }) {
   const insets = useSafeAreaInsets();
-  const screen = useWindowDimensions();
   const reduced = useReducedMotion();
-  // Sheets are separate windows above the lock screen, so they hide while the app is locked.
-  const visible = open && status !== "locked";
-  const [mounted, setMounted] = useState(visible);
-  const { typing, height, lift, onLayout } = useKeyboardLift(visible, Math.min(insets.bottom, 48));
+  const { typing, lift, height } = useKeyboard();
+  const [size, setSize] = useState(0);
   const shown = useSharedValue(0);
   const drag = useSharedValue(0);
-  if (visible && !mounted) setMounted(true);
+  const rise = useSharedValue(0);
+  const scroller = useRef<ScrollViewInstance>(null);
+  const offset = useRef(0);
+  const close = useRef(onClose);
+  close.current = onClose;
+  useReveal(scroller, offset);
   useEffect(() => {
-    const duration = reduced ? 0 : visible ? 260 : 180;
-    if (visible) drag.value = 0; else Keyboard.dismiss();
-    shown.value = withTiming(visible ? 1 : 0, { duration, easing: Easing.out(Easing.cubic) }, (finished) => { if (finished && !visible) runOnJS(setMounted)(false); });
-  }, [visible, reduced, shown, drag]);
-  const pan = Gesture.Pan().activeOffsetY(8).onUpdate((event) => { drag.value = Math.max(0, event.translationY); })
-    .onEnd((event) => { if (event.translationY > 90 || event.velocityY > 900) runOnJS(onClose)(); else drag.value = withTiming(0, { duration: 160 }); });
-  const backdrop = useAnimatedStyle(() => ({ opacity: shown.value }));
-  const panel = useAnimatedStyle(() => ({ transform: [{ translateY: (1 - shown.value) * screen.height * 0.7 + drag.value }] }));
-  if (!mounted) return null;
-  const max = typing && height ? Math.max(220, height - lift - insets.top - 12) : screen.height * 0.86;
-  return <Modal transparent visible animationType="none" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
-    <GestureHandlerRootView style={{ flex: 1 }}>
-      <View style={{ flex: 1, justifyContent: "flex-end", paddingBottom: lift }} onLayout={onLayout}>
-        <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: colors.backdrop }, backdrop]}><Pressable accessibilityLabel="Close" style={{ flex: 1 }} onPress={onClose} /></Animated.View>
-        <Animated.View accessibilityViewIsModal role="dialog" aria-label={title} style={[styles.sheet, { maxHeight: max, paddingBottom: typing ? 14 : Math.max(16, insets.bottom + 10) }, panel]}>
-          <GestureDetector gesture={pan}><View style={styles.head} collapsable={false}>
-            <View style={styles.grabber} />
-            <View style={{ flexDirection: "row", alignItems: "center" }}>
-              <T v="heading" accessibilityRole="header" style={{ flex: 1, fontSize: 17 }}>{title}</T>
-              <Press accessibilityLabel="Close" hitSlop={10} onPress={onClose} style={styles.close}><Icon name="close" size={18} color={colors.muted} /></Press>
-            </View>
-          </View></GestureDetector>
-          {scroll ? <ScrollView style={{ flexShrink: 1 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>{children}</ScrollView>
-            : <View style={{ gap: 14, flexShrink: 1 }}>{children}</View>}
-        </Animated.View>
-      </View>
-    </GestureHandlerRootView>
-  </Modal>;
+    if (open) { if (!size) return; drag.value = 0; } else Keyboard.dismiss();
+    shown.value = withTiming(open ? 1 : 0, { duration: reduced ? 0 : open ? 300 : 190, easing: open ? ease : Easing.in(Easing.quad) }, (finished) => { if (finished && !open) runOnJS(onGone)(); });
+  }, [open, size > 0, reduced]);
+  useEffect(() => { rise.value = withTiming(lift, { duration: reduced ? 0 : 200, easing: ease }); }, [lift, reduced, rise]);
+  useEffect(() => {
+    if (!open) return;
+    const back = BackHandler.addEventListener("hardwareBackPress", () => { close.current(); return true; });
+    return () => back.remove();
+  }, [open]);
+  const pan = Gesture.Pan().activeOffsetY(6).onUpdate((event) => { drag.value = Math.max(0, event.translationY); })
+    .onEnd((event) => { if (event.translationY > 80 || event.velocityY > 800) runOnJS(onClose)(); else drag.value = withTiming(0, { duration: 180, easing: ease }); });
+  const travel = size || 600;
+  const scrim = useAnimatedStyle(() => ({ opacity: shown.value * (1 - Math.min(1, drag.value / travel) * 0.6) }));
+  const panel = useAnimatedStyle(() => ({ transform: [{ translateY: (1 - shown.value) * travel + drag.value - rise.value }] }));
+  const room = height - insets.top - 10 - (typing ? lift : 0);
+  const max = typing ? room : Math.min(room, height * 0.84);
+  return <OnWhite value={true}><View style={{ flex: 1, justifyContent: "flex-end" }} pointerEvents={open ? "auto" : "none"}>
+    <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: colors.backdrop }, scrim]}><Pressable accessibilityLabel="Close" style={{ flex: 1 }} onPress={onClose} /></Animated.View>
+    <Animated.View accessibilityViewIsModal role="dialog" aria-label={title} onLayout={(event) => setSize(event.nativeEvent.layout.height)}
+      style={[styles.sheet, { maxHeight: max, opacity: size ? 1 : 0, paddingBottom: typing ? 12 : insets.bottom + 14 }, tall && { height: Math.min(max, height * 0.72) }, panel]}>
+      <GestureDetector gesture={pan}><View style={styles.head} collapsable={false}>
+        <View style={styles.grabber} />
+        <T v="title" accessibilityRole="header">{title}</T>
+        {detail ? <T style={{ marginTop: 3 }}>{detail}</T> : null}
+      </View></GestureDetector>
+      {tall ? <View style={{ flex: 1, gap: 10 }}>{children}</View>
+        : <ScrollView ref={scroller} style={{ flexGrow: 0, flexShrink: 1 }} contentContainerStyle={{ gap: 12 }} onScroll={(event) => { offset.current = event.nativeEvent.contentOffset.y; }} scrollEventThrottle={16} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>{children}</ScrollView>}
+      <View pointerEvents="none" style={styles.under} />
+    </Animated.View>
+  </View></OnWhite>;
 }
 
-export type Option<K> = { key: K; label: string; detail?: string; left?: React.ReactNode; icon?: IconName; danger?: boolean };
+export type Option<K> = { key: K; label: string; detail?: string; left?: React.ReactNode; icon?: IconName; tone?: string; danger?: boolean };
 
 export function OptionSheet<K extends string>({ open, title, options, value, onPick, onClose, search, footer }: {
   open: boolean; title: string; options: Option<K>[]; value?: K | null; onPick: (key: K) => void; onClose: () => void; search?: boolean; footer?: React.ReactNode;
@@ -81,35 +91,39 @@ export function OptionSheet<K extends string>({ open, title, options, value, onP
   const [query, setQuery] = useState("");
   const found = query ? options.filter(({ label, detail }) => (label + " " + (detail ?? "")).toLowerCase().includes(query.trim().toLowerCase())) : options;
   useEffect(() => { if (open) setQuery(""); }, [open]);
-  return <Sheet open={open} title={title} onClose={onClose}>
-    {search ? <Field icon="search" placeholder="Search" value={query} onChangeText={setQuery} autoCorrect={false} /> : null}
-    <ScrollView style={{ flexShrink: 1, marginHorizontal: -8 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-      {found.map((option) => {
-        const on = option.key === value;
-        return <Pressable key={option.key} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={() => { onClose(); onPick(option.key); }}
-          style={({ pressed }) => [styles.option, (pressed || on) && { backgroundColor: on ? colors.primarySoft : colors.fill }]}>
-          {option.left ?? (option.icon ? <Icon name={option.icon} size={20} color={option.danger ? colors.danger : colors.muted} /> : null)}
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <T v="row" numberOfLines={1} color={option.danger ? colors.danger : undefined}>{option.label}</T>
-            {option.detail ? <T v="meta" numberOfLines={2}>{option.detail}</T> : null}
-          </View>
-          {on ? <Icon name="checkmark" size={18} color={colors.primary} /> : null}
-        </Pressable>;
-      })}
-      {found.length ? null : <T center style={{ paddingVertical: 20 }}>Nothing matches “{query}”.</T>}
-    </ScrollView>
+  const list = <Card>{found.map((option) => {
+    const on = option.key === value;
+    return <Row key={option.key} left={option.left} icon={option.icon} tone={option.tone} title={option.label} detail={option.detail} lines={option.detail && !option.left ? 2 : 1} danger={option.danger} selected={on} accessibilityState={{ selected: on }}
+      onPress={() => { onClose(); onPick(option.key); }} right={on ? <Icon name="checkmark-circle" size={17} color={colors.primary} /> : null} />;
+  })}</Card>;
+  return <Sheet open={open} title={title} onClose={onClose} tall={search}>
+    {search ? <>
+      <SearchField value={query} onChange={setQuery} />
+      <ScrollView style={{ flex: 1, borderRadius: radius.lg }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+        {found.length ? list : <T center style={{ paddingVertical: 24 }}>Nothing matches “{query}”.</T>}
+      </ScrollView>
+    </> : list}
     {footer}
   </Sheet>;
 }
 
+/** The rounded search box used on lists. */
+export const SearchField = ({ value, onChange, placeholder = "Search" }: { value: string; onChange: (value: string) => void; placeholder?: string }) =>
+  <View style={{ borderRadius: 21, overflow: "hidden" }}><Field icon="search" placeholder={placeholder} value={value} onChangeText={onChange} autoCorrect={false} returnKeyType="search" /></View>;
+
+/** A grid of round shortcuts, for a short menu of things to start. */
+export function TileSheet<K extends string>({ open, title, options, onPick, onClose }: { open: boolean; title: string; options: { key: K; label: string; icon: IconName; tone: string }[]; onPick: (key: K) => void; onClose: () => void }) {
+  return <Sheet open={open} title={title} onClose={onClose}><View style={{ flexDirection: "row", flexWrap: "wrap", rowGap: 6 }}>{options.map(({ key, label, icon, tone }) =>
+    <Press key={key} onPress={() => { onClose(); onPick(key); }} style={{ width: "33.333%", alignItems: "center", gap: 7, paddingVertical: 11 }}><IconTile name={icon} size={42} color={tone} tint={tone + "16"} /><T v="label" center>{label}</T></Press>)}</View></Sheet>;
+}
+
 export function Confirm({ open, title, message, action, danger, onConfirm, onClose }: { open: boolean; title: string; message: string; action: string; danger?: boolean; onConfirm: () => Promise<unknown> | void; onClose: () => void }) {
   const save = useSave();
-  return <Sheet open={open} title={title} onClose={() => { if (!save.busy) { save.clear(); onClose(); } }}>
-    <T>{message}</T>
+  return <Sheet open={open} title={title} detail={message} onClose={() => { if (!save.busy) { save.clear(); onClose(); } }}>
     {save.error ? <T v="label" color={colors.danger}>{save.error}</T> : null}
-    <View style={{ gap: 8 }}>
-      <Button label={action} kind={danger ? "danger" : "primary"} busy={save.busy} onPress={() => void save.run(async () => { await onConfirm(); onClose(); })} />
-      <Button kind="plain" label="Cancel" disabled={save.busy} onPress={onClose} />
+    <View style={{ flexDirection: "row", gap: 8, marginTop: 4 }}>
+      <Button style={{ flex: 1 }} kind="soft" label="Cancel" disabled={save.busy} onPress={onClose} />
+      <Button style={{ flex: 1 }} label={action} kind={danger ? "danger" : "primary"} busy={save.busy} onPress={() => void save.run(async () => { await onConfirm(); onClose(); })} />
     </View>
   </Sheet>;
 }
@@ -125,7 +139,6 @@ export function useSave() {
     setBusy(true);
     setError("");
     try { await work(); return true; } catch (reason) {
-      failure();
       setError(messageOf(reason));
       return false;
     } finally { running.current = false; setBusy(false); }
@@ -152,24 +165,25 @@ export function DateField({ label, value, onChange, max, min, optional, placehol
   const count = dateValue(addDays(addMonths(month, 1), -1)).getUTCDate();
   const cells = [...Array.from({ length: lead }, () => null), ...Array.from({ length: count }, (_, index) => addDays(month, index))];
   const pick = (day: string) => { onChange(day); setOpen(false); };
+  const blocked = Boolean(max && addMonths(month, 1) > max);
   return <>
     <Picker label={label} optional={optional} icon="calendar-outline" placeholder={placeholder} value={value ? (value === date ? "Today, " : value === addDays(date, -1) ? "Yesterday, " : "") + displayDate(value) : undefined}
-      onPress={() => { setMonth(monthStart(value ?? date)); setOpen(true); }} />
+      onPress={() => { Keyboard.dismiss(); setMonth(monthStart(value ?? date)); setOpen(true); }} />
     <Sheet open={open} title={label} onClose={() => setOpen(false)}>
       <View style={{ flexDirection: "row", alignItems: "center" }}>
-        <Press accessibilityLabel="Previous month" style={styles.arrow} onPress={() => setMonth(addMonths(month, -1))}><Icon name="chevron-back" size={18} /></Press>
-        <T v="row" center bold style={{ flex: 1 }}>{displayDate(month, { month: "long", year: "numeric" })}</T>
-        <Press accessibilityLabel="Next month" style={styles.arrow} disabled={Boolean(max && addMonths(month, 1) > max)} onPress={() => setMonth(addMonths(month, 1))}><Icon name="chevron-forward" size={18} /></Press>
+        <T v="heading" style={{ flex: 1, paddingLeft: 4 }}>{displayDate(month, { month: "long", year: "numeric" })}</T>
+        <IconButton label="Previous month" name="chevron-back" onPress={() => setMonth(addMonths(month, -1))} />
+        <IconButton label="Next month" name="chevron-forward" color={blocked ? colors.chevron : colors.ink} onPress={() => { if (!blocked) setMonth(addMonths(month, 1)); }} />
       </View>
       <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
-        {WEEK.map((name, index) => <View key={index} style={styles.cell}><T v="tag" color={colors.faint}>{name}</T></View>)}
+        {WEEK.map((name, index) => <View key={index} style={[styles.cell, { height: 24 }]}><T v="tag" color={colors.faint}>{name}</T></View>)}
         {cells.map((day, index) => {
           if (!day) return <View key={index} style={styles.cell} />;
           const off = Boolean((max && day > max) || (min && day < min));
           const on = day === value;
-          return <View key={index} style={styles.cell}><Pressable accessibilityRole="button" accessibilityLabel={displayDate(day)} accessibilityState={{ selected: on, disabled: off }} disabled={off} onPress={() => pick(day)}
-            style={({ pressed }) => [styles.day, on && { backgroundColor: colors.primary }, pressed && !on && { backgroundColor: colors.fill }]}>
-            <T v="row" num color={on ? colors.white : off ? colors.lineStrong : day === date ? colors.primary : colors.ink}>{Number(day.slice(8))}</T>
+          return <View key={index} style={styles.cell}><Pressable accessibilityRole="button" accessibilityLabel={displayDate(day)} accessibilityState={{ selected: on, disabled: off }} disabled={off} hitSlop={4} onPress={() => pick(day)}
+            style={({ pressed }) => [styles.day, day === date && !on && { borderWidth: 1, borderColor: colors.primary }, on && { backgroundColor: colors.primary }, pressed && !on && { backgroundColor: colors.fill }]}>
+            <T v="row" num color={on ? colors.white : off ? colors.chevron : day === date ? colors.primary : colors.ink}>{Number(day.slice(8))}</T>
           </Pressable></View>;
         })}
       </View>
@@ -192,7 +206,7 @@ export function ToastHost() {
   }, [current, shown]);
   const style = useAnimatedStyle(() => ({ opacity: shown.value, transform: [{ translateY: (1 - shown.value) * 16 }] }));
   if (!current) return null;
-  return <Animated.View pointerEvents="box-none" style={[{ position: "absolute", left: 16, right: 16, bottom: insets.bottom + 78, alignItems: "center" }, style]}>
+  return <Animated.View pointerEvents="box-none" style={[{ position: "absolute", left: 16, right: 16, bottom: insets.bottom + 70, alignItems: "center" }, style]}>
     <View accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.toast}>
       <T v="label" color={colors.white} style={{ flexShrink: 1 }}>{current.message}</T>
       {current.action ? <Press hitSlop={12} onPress={() => { current.action!.run(); setCurrent(null); }}><T v="label" bold color="#8FBBFF">{current.action.label}</T></Press> : null}
@@ -201,13 +215,11 @@ export function ToastHost() {
 }
 
 const styles = StyleSheet.create({
-  sheet: { width: "100%", maxWidth: 520, alignSelf: "center", backgroundColor: colors.white, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, paddingHorizontal: 18 },
-  head: { paddingTop: 8, paddingBottom: 12 },
-  grabber: { alignSelf: "center", width: 38, height: 4, borderRadius: 2, backgroundColor: colors.lineStrong, marginBottom: 10 },
-  close: { width: 30, height: 30, borderRadius: 15, backgroundColor: colors.fill, alignItems: "center", justifyContent: "center" },
-  option: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 52, paddingHorizontal: 10, paddingVertical: 8, borderRadius: radius.md },
-  arrow: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center", backgroundColor: colors.fill },
-  cell: { width: "14.2857%", height: 42, alignItems: "center", justifyContent: "center" },
-  day: { width: 38, height: 38, borderRadius: 19, alignItems: "center", justifyContent: "center" },
-  toast: { maxWidth: 480, flexDirection: "row", alignItems: "center", gap: 14, paddingHorizontal: 16, paddingVertical: 12, borderRadius: 14, backgroundColor: colors.ink, boxShadow: "0 8px 24px rgba(10,20,48,0.25)" },
+  sheet: { width: "100%", maxWidth: 520, alignSelf: "center", backgroundColor: colors.white, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, paddingHorizontal: 16 },
+  head: { paddingTop: 9, paddingBottom: 12, paddingHorizontal: 2 },
+  grabber: { alignSelf: "center", width: 32, height: 4, borderRadius: 2, backgroundColor: colors.lineStrong, marginBottom: 12 },
+  under: { position: "absolute", left: 0, right: 0, top: "100%", height: 60, backgroundColor: colors.white },
+  cell: { width: "14.2857%", height: 38, alignItems: "center", justifyContent: "center" },
+  day: { width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center" },
+  toast: { maxWidth: 480, flexDirection: "row", alignItems: "center", gap: 14, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 20, backgroundColor: "#1F2937", boxShadow: "0 6px 20px rgba(13,30,76,0.22)" },
 });

@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { AccountField } from "../components/pickers";
-import { AmountField, Button, Field, Section } from "../components/ui/kit";
+import { AmountField, Button, Card, Field, Row, Section } from "../components/ui/kit";
 import { Page } from "../components/ui/screen";
 import { Confirm, useSave } from "../components/ui/sheet";
 import { useAppStore } from "../lib/AppStore";
@@ -33,12 +33,12 @@ export default function IncomePage() {
     toast("Income saved");
   });
   return <Page title={income ? "Edit income" : "Add an income"} error={save.error} footer={<Button label="Save income" busy={save.busy} onPress={() => void submit()} />}>
-    <Section style={{ marginTop: 6, gap: 18 }}>
+    <Section style={{ marginTop: 4, gap: 10 }}><Card>
       <Field label="Name" value={name} onChangeText={setName} maxLength={60} placeholder="For example, Salary" hint="Money in filed under this name counts as received." />
       <AmountField label="Amount each month" value={amount} onChange={setAmount} />
       <Field label="Day of the month it arrives" value={day} onChangeText={(text) => setDay(text.replace(/\D/g, ""))} keyboardType="number-pad" maxLength={2} />
-      <AccountField label="Arrives in" optional none="Not chosen" value={accountId} onChange={setAccountId} />
-      {income ? <Button kind="plain" icon="trash-outline" label="Delete income" onPress={() => setRemoving(true)} /> : null}
+      <AccountField label="Arrives in" optional none="Not chosen" value={accountId} onChange={setAccountId} /></Card>
+      {income ? <Card><Row danger icon="trash-outline" title="Delete income" onPress={() => setRemoving(true)} /></Card> : null}
     </Section>
     <Confirm open={removing} title="Delete this income?" message="Bills and budgets it pays for stay, but will not be covered by any income." action="Delete" danger onClose={() => setRemoving(false)} onConfirm={async () => { await dispatch({ type: "remove", list: "incomes", id: income!.id }); router.back(); toast("Income deleted"); }} />
   </Page>;

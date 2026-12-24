@@ -8,7 +8,7 @@ import { trackedTotal } from "../lib/ledger";
 import { requireThat } from "../lib/ledger-schema";
 import { toast } from "../lib/toast";
 import { MIN_PASSWORD_LENGTH } from "../lib/validation";
-import { Button, Card, Field, Icon, IconTile, Notice, Row, T } from "./ui/kit";
+import { Button, Card, Field, Icon, Notice, Row, T } from "./ui/kit";
 import { colors } from "../lib/theme";
 import { useSave } from "./ui/sheet";
 import { View } from "react-native";
@@ -37,7 +37,7 @@ export function RestoreFlow({ onDone }: { onDone?: () => void }) {
     onDone?.();
   });
 
-  if (content) return <View style={{ gap: 16 }}>
+  if (content) return <View style={{ gap: 10 }}>
     <Card>
       <Row icon="person-outline" title="Profile" value={content.ledger.profile.name} />
       <Row icon="cash-outline" title="Total balance" value={kes(trackedTotal(content.ledger, date))} />
@@ -46,22 +46,22 @@ export function RestoreFlow({ onDone }: { onDone?: () => void }) {
       <Row icon="document-text-outline" title="Bills" value={String(content.ledger.bills.length)} last />
     </Card>
     {ledger.entries.length ? <Notice tone="amber" message={`This replaces what is on this phone now: ${ledger.accounts.length} accounts and ${ledger.entries.length} records.`} /> : null}
-    {needsLogin ? <Field label="Choose a password for this phone" secure value={login} onChangeText={setLogin} hint="This older backup has no sign-in details in it." /> : null}
+    {needsLogin ? <Card><Field label="Choose a password for this phone" secure value={login} onChangeText={setLogin} hint="This older backup has no sign-in details in it." /></Card> : null}
     {!identifier && content.credential ? <T v="meta">Sign in on this phone with the same password as before.</T> : null}
     <Notice message={save.error} />
     <Button label="Restore this backup" busy={save.busy} onPress={() => void finish()} />
     <Button kind="plain" label="Choose another file" disabled={save.busy} onPress={() => void choose()} />
   </View>;
 
-  if (file) return <View style={{ gap: 16 }}>
-    <Card padded style={{ flexDirection: "row", alignItems: "center", gap: 12 }}><IconTile name="lock-closed-outline" /><View style={{ flex: 1 }}><T v="row">FinanceFlow backup</T><T v="meta">Made on {displayDate(dayOf(Date.parse(file.exportedAt) || Date.now()))}</T></View><Icon name="checkmark-circle" color={colors.success} /></Card>
-    <Field label="Backup password" secure value={password} onChangeText={setPassword} hint="The password you typed when you made this backup" />
+  if (file) return <View style={{ gap: 10 }}>
+    <Card><Row icon="lock-closed-outline" title="FinanceFlow backup" detail={"Made on " + displayDate(dayOf(Date.parse(file.exportedAt) || Date.now()))} right={<Icon name="checkmark-circle" color={colors.success} />} />
+      <Field label="Backup password" secure value={password} onChangeText={setPassword} hint="The password you typed when you made this backup" /></Card>
     <Notice message={save.error} />
     <Button label="Open backup" busy={save.busy} disabled={!password} onPress={() => void save.run(async () => setContent(await openBackup(file, password)))} />
     <Button kind="plain" label="Choose another file" disabled={save.busy} onPress={() => void choose()} />
   </View>;
 
-  return <View style={{ gap: 16 }}>
+  return <View style={{ gap: 10 }}>
     <T>Choose the FinanceFlow backup file that you saved or received. You can check what is inside before anything changes.</T>
     <Notice message={save.error} />
     <Button icon="folder-open-outline" label="Choose backup file" busy={save.busy} onPress={() => void choose()} />

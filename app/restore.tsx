@@ -6,5 +6,5 @@ import { Page } from "../components/ui/screen";
 
 export default function Restore() {
   const router = useRouter();
-  return <Page title="Restore a backup"><Section style={{ marginTop: 6 }}><RestoreFlow onDone={() => router.dismissTo("/home")} /></Section></Page>;
+  return <Page title="Restore a backup"><Section style={{ marginTop: 4 }}><RestoreFlow onDone={() => router.dismissTo("/home")} /></Section></Page>;
 }

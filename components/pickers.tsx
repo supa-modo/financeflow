@@ -1,11 +1,10 @@
 import React, { useState } from "react";
-import { View } from "react-native";
 import { useRouter } from "expo-router";
 import { useAppStore } from "../lib/AppStore";
 import { defaultCategories } from "../lib/ledger";
 import { activeAccounts, type AccountView } from "../lib/view";
 import { AccountMark, CategoryMark } from "./marks";
-import { Button, Field, IconTile, Picker, T } from "./ui/kit";
+import { Button, Card, Field, IconTile, Notice, Picker } from "./ui/kit";
 import { colors } from "../lib/theme";
 import { OptionSheet, Sheet, useSave } from "./ui/sheet";
 import { useMoney } from "./ui/screen";
@@ -20,10 +19,10 @@ export function AccountField({ label = "Account", value, onChange, exclude, opti
   const accounts = activeAccounts(ledger, date).filter((account) => account.id !== exclude && (!only || only(account)));
   const chosen = ledger.accounts.find(({ id }) => id === value);
   return <>
-    <Picker label={label} optional={optional} value={chosen?.name ?? (optional ? none : undefined)} placeholder="Choose an account" left={chosen ? <AccountMark account={chosen} size={26} /> : undefined} onPress={() => setOpen(true)} />
+    <Picker label={label} optional={optional} value={chosen?.name ?? (optional ? none : undefined)} placeholder="Choose an account" left={chosen ? <AccountMark account={chosen} size={28} /> : undefined} onPress={() => setOpen(true)} />
     <OptionSheet open={open} title={label} value={value ?? (optional ? "" : null)} onClose={() => setOpen(false)} onPick={(key) => onChange(key || null)}
-      options={[...(optional ? [{ key: "", label: none, left: <IconTile square name="remove" size={36} color={colors.muted} tint={colors.fill} /> }] : []),
-        ...accounts.map((account) => ({ key: account.id, label: account.name, detail: money(account.balance), left: <AccountMark account={account} size={36} /> }))]}
+      options={[...(optional ? [{ key: "", label: none, left: <IconTile square name="remove" size={30} color={colors.muted} tint={colors.fill} /> }] : []),
+        ...accounts.map((account) => ({ key: account.id, label: account.name, detail: money(account.balance), left: <AccountMark account={account} size={30} /> }))]}
       footer={accounts.length ? undefined : <Button small kind="soft" icon="add" label="Add an account" onPress={() => { setOpen(false); router.push("/edit-account"); }} />} />
   </>;
 }
@@ -53,11 +52,11 @@ export function CategorySheet({ kind, open, value, onClose, onPick, title = "Cat
   });
   return <>
     <OptionSheet search open={open} title={title} value={value} onClose={onClose} onPick={onPick}
-      options={names.map((item) => ({ key: item, label: item, left: <CategoryMark name={item} size={34} /> }))}
+      options={names.map((item) => ({ key: item, label: item, left: <CategoryMark name={item} size={30} /> }))}
       footer={<Button small kind="soft" icon="add" label="New category" onPress={() => { onClose(); setAdding(true); }} />} />
     <Sheet open={adding} title="New category" onClose={() => setAdding(false)}>
-      <Field label="Name" value={name} onChangeText={setName} autoFocus maxLength={40} placeholder="For example, Church" onSubmitEditing={() => void add()} />
-      {save.error ? <T v="label" color={colors.danger}>{save.error}</T> : null}
+      <Card><Field label="Name" value={name} onChangeText={setName} autoFocus maxLength={40} placeholder="For example, Church" onSubmitEditing={() => void add()} /></Card>
+      <Notice message={save.error} />
       <Button label="Add category" busy={save.busy} disabled={!name.trim()} onPress={() => void add()} />
     </Sheet>
   </>;
@@ -65,10 +64,10 @@ export function CategorySheet({ kind, open, value, onClose, onPick, title = "Cat
 
 export function CategoryField({ kind, value, onChange, label = "Category", optional }: { kind: "in" | "out"; value: string; onChange: (name: string) => void; label?: string; optional?: boolean }) {
   const [open, setOpen] = useState(false);
-  return <View>
-    <Picker label={label} optional={optional} value={value || undefined} placeholder="Choose a category" left={value ? <CategoryMark name={value} size={26} /> : undefined} onPress={() => setOpen(true)} />
+  return <>
+    <Picker label={label} optional={optional} value={value || undefined} placeholder="Choose a category" left={value ? <CategoryMark name={value} size={28} /> : undefined} onPress={() => setOpen(true)} />
     <CategorySheet kind={kind} open={open} value={value} onClose={() => setOpen(false)} onPick={onChange} />
-  </View>;
+  </>;
 }
 
 export function IncomeField({ value, onChange }: { value: string | null; onChange: (id: string | null) => void }) {
@@ -78,9 +77,9 @@ export function IncomeField({ value, onChange }: { value: string | null; onChang
   const [open, setOpen] = useState(false);
   const chosen = ledger.incomes.find(({ id }) => id === value);
   return <>
-    <Picker label="Paid from which income" optional value={chosen?.name ?? "Not decided"} left={<IconTile name="cash-outline" size={26} color="#12A150" tint={colors.successTint} />} onPress={() => setOpen(true)} />
+    <Picker label="Paid from which income" optional value={chosen?.name ?? "Not decided"} left={<IconTile name="cash-outline" size={28} color="#12A150" tint={colors.successTint} />} onPress={() => setOpen(true)} />
     <OptionSheet open={open} title="Paid from which income" value={value ?? ""} onClose={() => setOpen(false)} onPick={(key) => onChange(key || null)}
-      options={[{ key: "", label: "Not decided", icon: "remove-circle-outline" as const }, ...ledger.incomes.map((income) => ({ key: income.id, label: income.name, detail: money(income.expected) + " a month", icon: "cash-outline" as const }))]}
+      options={[{ key: "", label: "Not decided", icon: "remove-outline" as const, tone: colors.muted }, ...ledger.incomes.map((income) => ({ key: income.id, label: income.name, detail: money(income.expected) + " a month", icon: "cash-outline" as const, tone: "#12A150" }))]}
       footer={<Button small kind="soft" icon="add" label="Add an income" onPress={() => { setOpen(false); router.push("/income"); }} />} />
   </>;
 }

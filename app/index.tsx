@@ -1,10 +1,11 @@
 import React, { useState } from "react";
-import { Image, KeyboardAvoidingView, Platform, ScrollView, View, useWindowDimensions } from "react-native";
+import { Image, ScrollView, View, useWindowDimensions } from "react-native";
 import { Redirect } from "expo-router";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { RestoreFlow } from "../components/restore-flow";
-import { Button, Field, IconButton, Notice, Rise, T } from "../components/ui/kit";
+import { Button, Card, Field, IconButton, Notice, Rise, T } from "../components/ui/kit";
+import { useKeyboard } from "../components/ui/keyboard";
 import { useSave } from "../components/ui/sheet";
 import { useAppStore } from "../lib/AppStore";
 import { requireThat } from "../lib/ledger-schema";
@@ -16,6 +17,7 @@ export default function Welcome() {
   const { status, createProfile } = useAppStore();
   const insets = useSafeAreaInsets();
   const screen = useWindowDimensions();
+  const { lift } = useKeyboard();
   const save = useSave();
   const [view, setView] = useState<"start" | "create" | "restore">("start");
   const [name, setName] = useState("");
@@ -31,7 +33,7 @@ export default function Welcome() {
     await createProfile(name, contact, password);
   });
 
-  if (view === "start") { const height = Math.round(screen.height * 0.56); return <View style={{ flex: 1, backgroundColor: colors.white }}>
+  if (view === "start") { const height = Math.round(screen.height * 0.6); return <View style={{ flex: 1, backgroundColor: colors.white }}>
     <View style={{ position: "absolute", top: 0, left: 0, right: 0, height, overflow: "hidden" }}>
       <Image source={require("../assets/images/financeflow_welcome_background.jpg")} accessibilityIgnoresInvertColors style={{ position: "absolute", right: 0, top: 0, height, width: Math.max(screen.width, height * (1280 / 537)) }} />
       <Svg style={{ position: "absolute", inset: 0 }} width="100%" height="100%">
@@ -40,29 +42,29 @@ export default function Welcome() {
       </Svg>
     </View>
     <View style={{ flex: 1, width: "100%", maxWidth: 480, alignSelf: "center", paddingTop: insets.top + 28, paddingBottom: insets.bottom + 24, paddingHorizontal: 24 }}>
-      <Rise index={0}><Image source={require("../assets/images/logo.png")} resizeMode="contain" accessibilityLabel="FinanceFlow" style={{ width: 176, height: 44 }} /></Rise>
+      <Rise index={0}><Image source={require("../assets/images/logo.png")} resizeMode="contain" accessibilityLabel="FinanceFlow" style={{ width: 132, height: 33 }} /></Rise>
       <View style={{ flex: 1 }} />
-      <Rise index={1}><T v="display">Know where every shilling is.</T></Rise>
-      <Rise index={2}><T style={{ marginTop: 10, marginBottom: 26, fontSize: 15, lineHeight: 22 }} color={colors.body}>Your bank, M-Pesa, money market and cash in one place, with your bills planned ahead. Everything stays on this phone.</T></Rise>
-      <Rise index={3} style={{ gap: 10 }}>
+      <Rise index={1}><T v="display" style={{ fontSize: 22, lineHeight: 28 }}>Know where every shilling is.</T></Rise>
+      <Rise index={2}><T style={{ marginTop: 6, marginBottom: 20 }} color={colors.body}>Your bank, M-Pesa, money market and cash in one place, with your bills planned ahead. Everything stays on this phone.</T></Rise>
+      <Rise index={3} style={{ gap: 8 }}>
         <Button label="Create my profile" onPress={() => setView("create")} />
         <Button kind="soft" label="Restore from a backup" onPress={() => setView("restore")} />
       </Rise>
     </View>
   </View>; }
-  return <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.canvas }} behavior={Platform.OS === "web" ? undefined : "padding"}>
+  return <View style={{ flex: 1, backgroundColor: colors.canvas, paddingBottom: lift }}>
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ width: "100%", maxWidth: 480, alignSelf: "center", paddingTop: insets.top + 6, paddingBottom: insets.bottom + 28, paddingHorizontal: 20 }}>
-      <View style={{ marginLeft: -10, marginBottom: 10 }}><IconButton name="arrow-back" label="Go back" onPress={() => { save.clear(); setView("start"); }} /></View>
+      <View style={{ marginLeft: -8, marginBottom: 6 }}><IconButton name="arrow-back" label="Go back" onPress={() => { save.clear(); setView("start"); }} /></View>
       <T v="title">{view === "create" ? "Create your profile" : "Restore from a backup"}</T>
-      {view === "restore" ? <View style={{ marginTop: 14 }}><RestoreFlow /></View> : <View style={{ gap: 16, marginTop: 6 }}>
-        <T style={{ marginBottom: 4 }}>It lives only on this phone, so there is nothing to confirm by email.</T>
-        <Field label="Your name" value={name} onChangeText={setName} autoComplete="name" maxLength={100} />
+      {view === "restore" ? <View style={{ marginTop: 14 }}><RestoreFlow /></View> : <View style={{ gap: 12, marginTop: 4 }}>
+        <T>It lives only on this phone, so there is nothing to confirm by email.</T>
+        <Card><Field label="Your name" value={name} onChangeText={setName} autoComplete="name" maxLength={100} />
         <Field label="Email or phone" value={contact} onChangeText={setContact} autoCapitalize="none" autoCorrect={false} maxLength={200} />
-        <Field label="Password" secure value={password} onChangeText={setPassword} autoComplete="new-password" hint={`At least ${MIN_PASSWORD_LENGTH} characters. Nobody can recover it for you, so keep it safe.`} />
-        <Field label="Password again" secure value={again} onChangeText={setAgain} onSubmitEditing={() => void submit()} />
+        <Field label="Password" secure value={password} onChangeText={setPassword} autoComplete="new-password" hint={`At least ${MIN_PASSWORD_LENGTH} characters. Nobody can recover it for you.`} />
+        <Field label="Password again" secure value={again} onChangeText={setAgain} onSubmitEditing={() => void submit()} /></Card>
         <Notice message={save.error} />
         <Button label="Create profile" busy={save.busy} onPress={() => void submit()} />
       </View>}
     </ScrollView>
-  </KeyboardAvoidingView>;
+  </View>;
 }

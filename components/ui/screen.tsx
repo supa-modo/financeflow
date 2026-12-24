@@ -1,14 +1,15 @@
-import React, { useId, useState } from "react";
-import { KeyboardAvoidingView, Platform, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
-import Svg, { Circle, Defs, LinearGradient, Rect, Stop } from "react-native-svg";
+import React, { useId, useRef, useState } from "react";
+import { RefreshControl, ScrollView, StyleSheet, View, type ScrollViewInstance } from "react-native";
+import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from "react-native-svg";
 import { StatusBar } from "expo-status-bar";
 import Animated, { Extrapolation, interpolate, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue } from "react-native-reanimated";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAppStore } from "../../lib/AppStore";
 import { kes } from "../../lib/finance";
-import { colors, gutter } from "../../lib/theme";
+import { colors, floatShadow, gutter } from "../../lib/theme";
 import { IconButton, IconTile, Notice, OnWhite, Press, T, type IconName } from "./kit";
+import { useKeyboard, useReveal } from "./keyboard";
 
 /** Formats money, or hides it when the person has turned amounts off. */
 export function useMoney() {
@@ -16,27 +17,29 @@ export function useMoney() {
   return { hidden: masked, money: (cents: number, options?: { sign?: boolean; plain?: boolean }) => (masked ? (options?.plain ? "••••" : "KES ••••") : kes(cents, options)) };
 }
 
-export function Page({ title, right, children, footer, error, white, }: {
-  title?: string; right?: React.ReactNode; children: React.ReactNode; footer?: React.ReactNode; error?: string; white?: boolean;
-}) {
+/** Forms, lists and settings: white groups on a light page, with the main button held at the bottom. */
+export function Page({ title, right, children, footer, error }: { title?: string; right?: React.ReactNode; children: React.ReactNode; footer?: React.ReactNode; error?: string }) {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  return <View style={[styles.page, { paddingTop: insets.top }, white && { backgroundColor: colors.white }]}>
+  const { typing, lift } = useKeyboard();
+  const scroller = useRef<ScrollViewInstance>(null);
+  const offset = useRef(0);
+  useReveal(scroller, offset);
+  return <View style={[styles.page, { paddingTop: insets.top, paddingBottom: lift }]}>
     <StatusBar style="dark" />
     <View style={styles.header}>
       <IconButton name="arrow-back" label="Go back" onPress={() => (router.canGoBack() ? router.back() : router.replace("/home"))} />
-      <T v="heading" numberOfLines={1} accessibilityRole="header" style={{ flex: 1 }}>{title}</T>
+      <T v="title" numberOfLines={1} accessibilityRole="header" style={{ flex: 1 }}>{title}</T>
       {right}
     </View>
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "web" ? undefined : "padding"}>
-      <ScrollView style={{ flex: 1 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingTop: 4, paddingBottom: footer ? 24 : insets.bottom + 32 }}>{children}</ScrollView>
-      {footer || error ? <View style={[styles.footer, { paddingBottom: insets.bottom + 12 }]}><Notice message={error} />{footer}</View> : null}
-    </KeyboardAvoidingView>
+    <ScrollView ref={scroller} style={{ flex: 1 }} onScroll={(event) => { offset.current = event.nativeEvent.contentOffset.y; }} scrollEventThrottle={16} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}
+      contentContainerStyle={{ paddingTop: 2, paddingBottom: footer ? 20 : insets.bottom + 28 }}>{children}</ScrollView>
+    {footer || error ? <View style={[styles.footer, { paddingBottom: typing ? 10 : insets.bottom + 12 }]}><Notice message={error} />{footer}</View> : null}
   </View>;
 }
 
-const BAR = 56;
-const LIP = 30;
+const BAR = 50;
+const LIP = 24;
 
 type BlueProps = {
   title?: string; subtitle?: string; header?: React.ReactNode; right?: React.ReactNode; back?: boolean;
@@ -55,19 +58,18 @@ export function BluePage({ title, subtitle, header, right, back, hero, float, sc
   const router = useRouter();
   const scroll = useSharedValue(0);
   const onScroll = useAnimatedScrollHandler((event) => { scroll.value = event.contentOffset.y; });
-  const late = useAnimatedStyle(() => ({ opacity: interpolate(scroll.value, [50, 90], [0, 1], Extrapolation.CLAMP), transform: [{ translateY: interpolate(scroll.value, [50, 90], [6, 0], Extrapolation.CLAMP) }] }));
-  const early = useAnimatedStyle(() => ({ opacity: scrolled ? interpolate(scroll.value, [30, 60], [1, 0], Extrapolation.CLAMP) : 1 }));
-  const quiet = "rgba(255,255,255,0.78)";
+  const late = useAnimatedStyle(() => ({ opacity: interpolate(scroll.value, [44, 76], [0, 1], Extrapolation.CLAMP), transform: [{ translateY: interpolate(scroll.value, [44, 76], [5, 0], Extrapolation.CLAMP) }] }));
+  const early = useAnimatedStyle(() => ({ opacity: scrolled ? interpolate(scroll.value, [26, 50], [1, 0], Extrapolation.CLAMP) : 1 }));
   return <View style={[styles.page, { backgroundColor: colors.white }]}>
     <View pointerEvents="none" style={styles.behind} />
     <Animated.ScrollView onScroll={onScroll} scrollEventThrottle={16} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} refreshControl={refreshControl}
       contentContainerStyle={{ flexGrow: 1, paddingTop: insets.top + BAR }}>
-      <View style={[styles.blue, { paddingBottom: LIP + (float ? 62 : 22) }]}>
+      <View style={[styles.blue, { paddingBottom: LIP + (float ? 48 : 18) }]}>
         <Sheen />
         {hero}
       </View>
-      <View style={{ flexGrow: 1, marginTop: -(LIP + (float ? 38 : 0)), paddingBottom: back ? insets.bottom + 32 : 32 }}>
-        <View style={[styles.body, { top: float ? 38 : 0 }]} />
+      <View style={{ flexGrow: 1, marginTop: -(LIP + (float ? 30 : 0)), paddingBottom: back ? insets.bottom + 28 : 84 }}>
+        <View style={[styles.body, { top: float ? 30 : 0 }]} />
         <OnWhite value={false}>{float ? <View style={styles.float}>{float}</View> : null}</OnWhite>
         <OnWhite value={true}>{children}</OnWhite>
       </View>
@@ -76,9 +78,9 @@ export function BluePage({ title, subtitle, header, right, back, hero, float, sc
       {header ?? <View style={[styles.header, { height: BAR }, !back && { paddingLeft: gutter }]}>
         {back ? <IconButton name="arrow-back" label="Go back" color={colors.white} onPress={() => (router.canGoBack() ? router.back() : router.replace("/home"))} /> : null}
         <View style={{ flex: 1, minWidth: 0 }}>
-          <T v={back ? "heading" : "title"} color={colors.white} numberOfLines={1} accessibilityRole="header">{title}</T>
+          <T v="title" color={colors.white} numberOfLines={1} accessibilityRole="header">{title}</T>
           {subtitle || scrolled ? <View>
-            <Animated.View style={early}><T v="meta" color={quiet} numberOfLines={1}>{subtitle ?? " "}</T></Animated.View>
+            <Animated.View style={early}><T v="meta" color={onBlue.quiet} numberOfLines={1}>{subtitle ?? " "}</T></Animated.View>
             {scrolled ? <Animated.View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[{ position: "absolute", left: 0, right: 0 }, late]}><T v="meta" num bold color={colors.white} numberOfLines={1}>{scrolled}</T></Animated.View> : null}
           </View> : null}
         </View>
@@ -99,27 +101,42 @@ export function TabPage(props: Omit<BlueProps, "back">) {
 /** A page opened from another page. Its status bar text is light while it is on top. */
 export const DetailPage = (props: BlueProps) => <><StatusBar style="light" /><BluePage back {...props} /></>;
 
+export const onBlue = { quiet: "rgba(255,255,255,0.76)", soft: "rgba(255,255,255,0.9)", track: "rgba(255,255,255,0.2)" } as const;
+
+/** The figure a page is about, set on the blue. */
+export const HeroFigure = ({ label, value, children }: { label: string; value: string; children?: React.ReactNode }) => <View>
+  <T v="label" color={onBlue.quiet}>{label}</T>
+  <T v="display" num color={colors.white} numberOfLines={1} fit={22} style={{ marginTop: 1 }}>{value}</T>
+  {children}
+</View>;
+
+/** Small labelled amounts in a line under the main figure. */
+export const HeroLine = ({ items }: { items: [label: string, value: string][] }) => <View style={{ flexDirection: "row", gap: 12, marginTop: 12 }}>{items.map(([label, value]) =>
+  <View key={label} style={{ flex: 1, minWidth: 0 }}><T v="tag" color={onBlue.quiet}>{label}</T><T v="row" num bold color={colors.white} numberOfLines={1} fit={16}>{value}</T></View>)}</View>;
+
 /** Starts at the exact colour of the bar above it, so the two read as one surface. */
 function Sheen() {
   const id = "sheen" + useId().replace(/[^a-z0-9]/gi, "");
   return <Svg pointerEvents="none" style={StyleSheet.absoluteFill} width="100%" height="100%">
-  <Defs><LinearGradient id={id} x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor={colors.hero} /><Stop offset="1" stopColor="#0F62F2" /></LinearGradient></Defs>
-  <Rect width="100%" height="100%" fill={`url(#${id})`} />
-  <Circle cx="98%" cy="52%" r="120" fill="none" stroke="#FFFFFF" strokeOpacity={0.09} strokeWidth={1.5} /><Circle cx="98%" cy="52%" r="170" fill="none" stroke="#FFFFFF" strokeOpacity={0.07} strokeWidth={1.5} /><Circle cx="98%" cy="52%" r="225" fill="none" stroke="#FFFFFF" strokeOpacity={0.05} strokeWidth={1.5} />
+    <Defs>
+      <LinearGradient id={id} x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor={colors.hero} /><Stop offset="1" stopColor="#0D59DE" /></LinearGradient>
+      <RadialGradient id={id + "glow"} cx="100%" cy="100%" r="75%"><Stop offset="0" stopColor="#5AA2FF" stopOpacity={0.42} /><Stop offset="1" stopColor="#5AA2FF" stopOpacity={0} /></RadialGradient>
+    </Defs>
+    <Rect width="100%" height="100%" fill={`url(#${id})`} /><Rect width="100%" height="100%" fill={`url(#${id}glow)`} />
   </Svg>;
 }
 
 /** The four shortcuts under a balance. */
-export const QuickActions = ({ items }: { items: [string, IconName, () => void][] }) => <View style={{ flexDirection: "row", paddingVertical: 14 }}>{items.map(([label, icon, go]) =>
-  <Press key={label} haptic onPress={go} style={{ flex: 1, alignItems: "center", gap: 6 }}><IconTile name={icon} size={42} /><T v="tag" color={colors.body}>{label}</T></Press>)}</View>;
+export const QuickActions = ({ items }: { items: [string, IconName, () => void][] }) => <View style={{ flexDirection: "row", paddingVertical: 10 }}>{items.map(([label, icon, go]) =>
+  <Press key={label} onPress={go} style={{ flex: 1, alignItems: "center", gap: 5 }}><IconTile name={icon} size={34} /><T v="tag" color={colors.body}>{label}</T></Press>)}</View>;
 
 const styles = StyleSheet.create({
   page: { flex: 1, width: "100%", maxWidth: 520, alignSelf: "center", backgroundColor: colors.canvas },
-  header: { minHeight: 54, flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 10 },
-  footer: { gap: 10, paddingHorizontal: gutter, paddingTop: 12, backgroundColor: colors.white, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.lineStrong },
-  behind: { position: "absolute", top: 0, left: 0, right: 0, height: 420, backgroundColor: colors.hero },
+  header: { height: 48, flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 8 },
+  footer: { gap: 8, paddingHorizontal: gutter, paddingTop: 8, backgroundColor: colors.canvas },
+  behind: { position: "absolute", top: 0, left: 0, right: 0, height: 360, backgroundColor: colors.hero },
   blue: { paddingHorizontal: gutter + 2, paddingTop: 6, backgroundColor: colors.hero, overflow: "hidden" },
-  body: { position: "absolute", left: 0, right: 0, bottom: 0, backgroundColor: colors.white, borderTopLeftRadius: 28, borderTopRightRadius: 28 },
-  float: { marginHorizontal: gutter, borderRadius: 20, backgroundColor: colors.white, boxShadow: "0 8px 24px rgba(10,20,48,0.10), 0 1px 3px rgba(10,20,48,0.06)" },
+  body: { position: "absolute", left: 0, right: 0, bottom: 0, backgroundColor: colors.white, borderTopLeftRadius: 24, borderTopRightRadius: 24 },
+  float: { marginHorizontal: gutter, borderRadius: 18, backgroundColor: colors.white, ...floatShadow },
   bar: { position: "absolute", top: 0, left: 0, right: 0, backgroundColor: colors.hero },
 });

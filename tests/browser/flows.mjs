@@ -11,21 +11,31 @@ const spoken = (date) => new Date(date + "T00:00:00Z").toLocaleDateString("en-KE
 async function join(app) {
   await app.open("/");
   await app.see("Create my profile", 40_000);
-  await pause(1300);
-  await app.tap("Create my profile");
+  await pause(1300); await app.shot("01-welcome");
+  await app.tap("Create my profile"); await app.shot("01-create");
   await app.type("Your name", "Sample Person"); await app.type("Email or phone", "sample@example.test");
   await app.type("Password", PASSWORD); await app.type("Password again", PASSWORD);
   await app.tap("Create profile", true);
-  await app.see("find your money");
+  await app.see("find your money"); await app.shot("02-empty");
 }
 const add = async (app, what) => { await app.tap("Add a transaction"); await app.see("Update a balance"); await app.tap(what); };
 const choose = async (app, field, option) => { await app.tap(field + ":"); await pause(200); await app.tap(option); };
 async function account(app, { kind, provider, name, balance }) {
   await add(app, "New account");
   await app.tap(kind, true);
-  if (provider) await choose(app, "Bank or provider", provider);
+  if (provider) await app.tap(provider, true);
+  if (provider === "KCB Bank") await app.shot("form-1-account", true);
   await app.type("Name", name); await app.type("Balance", String(balance));
   await app.tap("Add account", true); await app.see("Account added");
+}
+/** Stands in a 300 point keyboard and checks that the sheet rests exactly on it with its field in view. */
+async function aboveKeyboard(app, field, shot) {
+  await app.run("__keyboard(300)");
+  await app.until(() => app.run(`Math.abs([...document.querySelectorAll("[role=dialog]")].at(-1).getBoundingClientRect().bottom - 554) <= 1`), "the sheet to rest on the keyboard", 4000);
+  await pause(200);
+  const { sheet, input } = await app.run(`(() => { const box = (el) => { const { top, bottom } = el.getBoundingClientRect(); return { top, bottom }; }; const all = [...document.querySelectorAll("input")].filter((el) => (el.getAttribute("aria-label") || el.placeholder) === ${JSON.stringify(field)}); return { sheet: box([...document.querySelectorAll("[role=dialog]")].at(-1)), input: box(all.at(-1)) }; })()`);
+  assert.ok(input.top > sheet.top && input.bottom < 554, "the field should be in view");
+  await app.shot(shot); await app.run("__keyboard(0)"); await pause(350);
 }
 const unlock = async (app, password) => { await app.type("Password", password); await app.tap("Unlock", true); };
 
@@ -38,7 +48,7 @@ export async function messages(app) {
   await app.tap("Insights", true); await app.see("Money in and out"); await app.shot("sms-5-insights", true);
   await app.tap("Home", true);
   await app.tap("to sort"); await app.see("Mama Njeri"); await app.shot("sms-6-sort");
-  await app.tap("Mama Njeri"); await app.see("What is Mama Njeri for?"); await app.type("Search", "foo"); await app.tap("Food", true); await app.see("filed under Food"); await app.gone("What is Mama Njeri");
+  await app.tap("Mama Njeri"); await app.see("What is Mama Njeri for?"); await app.type("Search", "foo"); await aboveKeyboard(app, "Search", "sheet-2-search"); await app.tap("Food", true); await app.see("filed under Food"); await app.gone("What is Mama Njeri");
   await app.tap("Go back"); await app.tap("message to check"); await app.see("reward points"); await app.shot("sms-7-review"); await app.tap("Ignore", true); await app.see("Nothing to check"); await app.tap("Go back", true);
   // A new message while the app is open.
   const balance = await app.run(`Number(document.body.innerText.match(/Total balance\\nKES ([\\d,.]+)/)[1].replace(/,/g, ""))`);
@@ -48,6 +58,7 @@ export async function messages(app) {
   await app.run(`__receiveMessage("MPESA", "SMPNEW0001 Confirmed. Ksh500.00 paid to MAMA NJERI. on 1/12/26 at 9:15 AM New M-PESA balance is Ksh${left}. Transaction cost, Ksh0.00.")`);
   await app.see("1 new transaction added");
   await app.tap("Home", true); await app.see("KES " + (balance - 500).toLocaleString("en-US"));
+  await app.tap("Add a transaction"); await app.see("New bill"); await app.shot("sheet-1-add"); await app.tap("Close"); await pause(300);
   await app.tap("See all"); await app.see("Activity"); await app.shot("sms-8-activity");
   assert.ok(await app.has("Food · M-Pesa"), "the rule should file the new payment");
   await app.type("Search names, notes or amounts", "uber"); await pause(400); assert.ok(!(await app.has("Mama Njeri")), "search should narrow the list");
@@ -86,7 +97,7 @@ export async function money(app, { logo }) {
   await app.tap("Account options"); await app.tap("Close this account"); await app.tap("Close account"); await app.see("Move or reconcile"); await app.tap("Cancel", true); await app.tap("Go back"); await app.tap("Home", true);
   await account(app, { kind: "Cash", name: "Old wallet", balance: "0" }); await app.tap("Accounts", true); await app.tap("Old wallet"); await app.tap("Account options"); await app.tap("Close this account"); await app.tap("Close account"); await app.see("Account closed"); await app.see("Closed accounts");
   // Remove.
-  await app.tap("Home", true); await app.tap("Search activity"); await app.tap("Money in", true); await app.tap("Salary account"); await app.see("By you"); await app.tap("Remove", true); await app.see("Remove this?"); await app.tap("Remove", true); await app.see("Removed"); await app.tap("Go back"); await app.see("176,450.50");
+  await app.tap("Home", true); await app.tap("Search activity"); await app.tap("Money in", true); await app.tap("Salary account"); await app.see("By you"); await app.tap("Remove", true); await app.see("Remove this?"); await pause(250); await app.shot("sheet-7-confirm"); await app.tap("Remove", true); await app.see("Removed"); await app.tap("Go back"); await app.see("176,450.50");
   await app.tap("Hide amounts"); await app.see("KES ••••"); assert.ok(!(await app.has("176,450")), "amounts should be hidden"); await app.shot("money-10-hidden", true); await app.tap("Show amounts"); await app.see("176,450.50");
   // Everything is still there after a restart.
   await app.open("/"); await app.see("Welcome back", 30_000); await pause(1200); await unlock(app, PASSWORD); await app.see("176,450.50");
@@ -96,13 +107,13 @@ export async function plan(app) {
   await join(app);
   await account(app, { kind: "Bank", provider: "Equity Bank", name: "Main bank", balance: "100000" });
   await app.tap("Plan", true); await app.tap("Income", true); await app.tap("Add an income"); await app.type("Name", "Salary"); await app.type("Amount each month", "90000"); await app.tap("Save income"); await app.see("Income saved"); await app.see("Free after your plan");
-  await app.tap("Bills", true); await app.tap("Add a bill"); await app.type("Name", "Rent"); await app.type("Amount", "25000"); await choose(app, "Category", "Housing"); await app.shot("plan-1-bill-form", true); await choose(app, "Usually paid from", "Main bank"); await app.tap("Add bill", true); await app.see("Bill added"); await app.see("Bills in");
+  await app.tap("Bills", true); await app.tap("Add a bill"); await app.type("Name", "Rent"); await app.type("Amount", "25000"); await app.tap("Category:"); await pause(300); await app.shot("sheet-3-category"); await app.tap("New category"); await app.see("Add category"); await aboveKeyboard(app, "Name", "sheet-4-new-category"); await app.tap("Close"); await pause(300); await choose(app, "Category", "Housing"); await app.tap("Next due date:"); await pause(300); await app.shot("sheet-5-date"); await app.tap("Close"); await pause(300); await app.shot("plan-1-bill-form", true); await choose(app, "Usually paid from", "Main bank"); await app.tap("Add bill", true); await app.see("Bill added"); await app.see("Bills in");
   await app.tap("Add a bill"); await app.type("Name", "Power"); await app.type("Amount", "3000"); await app.tap("The amount changes each time"); await choose(app, "Category", "Electricity"); await app.tap("Add bill", true); await app.see("Bill added"); await app.see("28,000"); await app.shot("plan-2-bills", true);
-  await app.tap("Rent"); await app.see("Mark as paid"); await app.shot("plan-3-bill", true); await app.tap("Mark as paid"); await app.type("Due " + spoken(day()), "10000"); await app.see("15,000 will still be due"); await app.tap("Mark as paid", true); await app.see("Rent payment saved"); await app.see("10,000 of KES 25,000 paid");
+  await app.tap("Rent"); await app.see("Mark as paid"); await app.tap("Bill options"); await pause(300); await app.shot("sheet-6-options"); await app.tap("Close"); await pause(300); await app.shot("plan-3-bill", true); await app.tap("Mark as paid"); await app.shot("form-2-pay"); await app.type("Due " + spoken(day()), "10000"); await app.see("15,000 will still be due"); await app.tap("Mark as paid", true); await app.see("Rent payment saved"); await app.see("10,000 of KES 25,000 paid");
   await app.tap("Mark as paid", true); await app.tap("Mark as paid", true); await app.see("payment saved"); await pause(300); await app.tap("Go back");
   await app.tap("Power"); await app.tap("Skip", true); await app.see("Skipped this time"); await app.tap("Open it again"); await app.see("Bill is open again"); await app.tap("Mark as paid"); await app.type("Due " + spoken(day()), "2,400"); await app.tap("Mark as paid", true); await app.see("Power payment saved"); await app.tap("Go back");
   await app.see("Everything is paid"); await app.tap("Settled"); await app.see("Paid");
-  await app.tap("Budgets", true); await app.tap("Add a budget"); await choose(app, "Category", "Transport"); await app.type("Monthly limit", "8000"); await app.tap("Save budget"); await app.see("Budget saved");
+  await app.tap("Budgets", true); await app.tap("Add a budget"); await choose(app, "Category", "Transport"); await app.type("Monthly limit", "8000"); await app.shot("form-3-budget"); await app.tap("Save budget"); await app.see("Budget saved");
   await app.tap("Home", true); await app.tap("Spend", true); await app.type("Amount", "8600"); await choose(app, "Category", "Transport"); await app.tap("Save", true); await app.see("Spending saved"); await app.see("KES 600 over");
   await app.tap("Plan", true); await app.see("Over budget in"); await app.shot("plan-4-budgets");
   await app.tap("Income", true); await app.see("54,000"); await app.shot("plan-5-income", true);

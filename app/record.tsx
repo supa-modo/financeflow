@@ -1,13 +1,11 @@
 import React, { useMemo, useState } from "react";
-import { View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { AccountField, CategoryField } from "../components/pickers";
-import { AmountField, BigAmount, Button, Card, Empty, Field, Notice, Section, Segments, T, Toggle } from "../components/ui/kit";
+import { AmountField, BigAmount, Button, Card, Empty, Field, Notice, Section, Segments, T, ToggleRow } from "../components/ui/kit";
 import { Page, useMoney } from "../components/ui/screen";
 import { DateField, useSave } from "../components/ui/sheet";
 import { useAppStore } from "../lib/AppStore";
 import { displayDate } from "../lib/calendar";
-import { success } from "../lib/haptics";
 import { inputFromMinor, minorFromText, project } from "../lib/ledger";
 import { requireThat, type Entry } from "../lib/ledger-schema";
 import { sourceByKey } from "../lib/sms/sources";
@@ -65,34 +63,31 @@ export default function Record() {
       else id = await dispatch({ type: "record", ...shared, beforeSnapshotId: counted ? checkIn(accountId) : undefined });
     }
     if (message) await dispatch({ type: "message", key: message.key, status: "ignored" });
-    success();
     router.back();
     if (editing) toast("Changes saved");
     else toast(kind === "move" ? "Transfer saved" : kind === "in" ? "Income saved" : "Spending saved", { label: "Undo", run: () => void dispatch({ type: "void-entry", entryId: id }).catch(() => toast("This can no longer be undone.")) });
   });
 
-  if (!accounts.length) return <Page title="Add a transaction"><Section><Card><Empty icon="wallet-outline" title="Add an account first" detail="A transaction needs an account to come from or go to." action="Add an account" onAction={() => router.replace("/edit-account")} /></Card></Section></Page>;
+  if (!accounts.length) return <Page title="Add a transaction"><Section style={{ marginTop: 4 }}><Card><Empty icon="wallet-outline" title="Add an account first" detail="A transaction needs an account to come from or go to." action="Add an account" onAction={() => router.replace("/edit-account")} /></Card></Section></Page>;
   return <Page title={editing ? "Edit transaction" : "Add a transaction"} error={save.error}
     footer={<Button label={editing ? "Save changes" : kind === "move" ? "Save transfer" : "Save"} busy={save.busy} disabled={!minor} onPress={() => void submit()} />}>
-    <Section style={{ marginTop: 6, gap: 16 }}>
+    <Section style={{ marginTop: 4, gap: 10 }}>
       <Segments items={editing ? KINDS.slice(0, 2) : KINDS} value={kind} onChange={(next) => { setKind(next); setCategory(""); save.clear(); }} />
-      {message ? <Card padded><T v="meta" style={{ marginBottom: 4 }}>{message.sender}</T><T v="label" selectable>{message.body}</T></Card> : null}
       <BigAmount value={amount} onChange={setAmount} autoFocus={!editing} color={kind === "in" ? colors.success : colors.ink} />
-      <AccountField label={kind === "in" ? "Into" : kind === "move" ? "From" : "Paid from"} value={accountId} onChange={setAccountId} exclude={kind === "move" ? toId : null} />
+      {message ? <Card padded><T v="heading" style={{ marginBottom: 3 }}>{message.sender}</T><T selectable>{message.body}</T></Card> : null}
       {account && kind !== "in" && !editing && day === date && minor > account.balance ? <Notice tone="amber" message={`${account.name} shows ${money(account.balance)}. Update its balance first if it holds more.`} /> : null}
-      {kind === "move" ? <>
-        <AccountField label="To" value={toId} onChange={setToId} exclude={accountId} />
-        <AmountField label="Fee" optional value={fee} onChange={setFee} />
-      </> : <>
-        <CategoryField kind={kind} value={category} onChange={setCategory} />
-        <Field label={kind === "in" ? "Received from" : "Paid to"} optional value={title} onChangeText={setTitle} maxLength={100} placeholder={kind === "in" ? "For example, my employer" : "For example, Naivas"} />
-      </>}
-      <DateField label="Date" value={day} onChange={(next) => { setDay(next); setCounted(false); }} max={date} />
-      {sameDay ? <View style={{ flexDirection: "row", gap: 12, alignItems: "center" }}>
-        <View style={{ flex: 1 }}><T v="label">Already in the balance I entered that day</T><T v="meta">Turn on if this happened before you updated the balance on {displayDate(day, { day: "numeric", month: "short" })}.</T></View>
-        <Toggle label="Already in the balance" value={counted} onChange={setCounted} />
-      </View> : later ? <Notice tone="blue" message="You updated this balance after this date, so this explains earlier money and leaves today’s balance as it is." /> : null}
-      <Field label="Note" optional value={note} onChangeText={setNote} multiline maxLength={500} />
+      <Card>
+        <AccountField label={kind === "in" ? "Into" : kind === "move" ? "From" : "Paid from"} value={accountId} onChange={setAccountId} exclude={kind === "move" ? toId : null} />
+        {kind === "move" ? <AccountField label="To" value={toId} onChange={setToId} exclude={accountId} /> : <CategoryField kind={kind} value={category} onChange={setCategory} />}
+      </Card>
+      <Card>
+        {kind === "move" ? <AmountField label="Fee" optional value={fee} onChange={setFee} />
+          : <Field label={kind === "in" ? "Received from" : "Paid to"} optional value={title} onChangeText={setTitle} maxLength={100} placeholder={kind === "in" ? "For example, my employer" : "For example, Naivas"} />}
+        <DateField label="Date" value={day} onChange={(next) => { setDay(next); setCounted(false); }} max={date} />
+        {sameDay ? <ToggleRow title="Already in the balance I entered that day" label="Already in the balance" detail={`Turn on if this happened before you updated the balance on ${displayDate(day, { day: "numeric", month: "short" })}.`} value={counted} onChange={setCounted} /> : null}
+        <Field label="Note" optional value={note} onChangeText={setNote} multiline maxLength={500} />
+      </Card>
+      {later && !sameDay ? <Notice tone="blue" message="You updated this balance after this date, so this explains earlier money and leaves today’s balance as it is." /> : null}
     </Section>
   </Page>;
 }

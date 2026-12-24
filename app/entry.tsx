@@ -3,7 +3,7 @@ import { View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { MovementMark } from "../components/marks";
 import { CategorySheet } from "../components/pickers";
-import { Button, Card, Empty, Row, Section, T } from "../components/ui/kit";
+import { Card, Empty, Row, Section, T } from "../components/ui/kit";
 import { DetailPage, Page, useMoney } from "../components/ui/screen";
 import { Confirm, OptionSheet } from "../components/ui/sheet";
 import { AccountMark } from "../components/marks";
@@ -24,7 +24,7 @@ export default function EntryPage() {
   const [removing, setRemoving] = useState(false);
   const item = project(ledger, date).movements.find((movement) => movement.id === id);
   const entry = ledger.entries.find((candidate) => candidate.id === item?.entryId);
-  if (!item || !entry) return <Page title="Transaction"><Section><Card><Empty icon="receipt-outline" title="This transaction was removed" detail="Your balances no longer include it." action="Go back" onAction={() => router.back()} /></Card></Section></Page>;
+  if (!item || !entry) return <Page title="Transaction"><Section style={{ marginTop: 4 }}><Card><Empty icon="receipt-outline" title="This transaction was removed" detail="Your balances no longer include it." action="Go back" onAction={() => router.back()} /></Card></Section></Page>;
 
   const account = (accountId: string) => ledger.accounts.find((candidate) => candidate.id === accountId);
   const editable = entry.type === "activity" && !account(entry.accountId)?.archived;
@@ -46,26 +46,26 @@ export default function EntryPage() {
     ...(entry.ref || (entry.type === "payment" && entry.reference) ? [{ title: "Reference", value: entry.ref || (entry.type === "payment" ? entry.reference : "") }] : []),
     { title: "Added", value: entry.sms ? "From a message" : "By you" },
   ];
-  return <DetailPage title="Transaction" hero={<View style={{ alignItems: "center", paddingBottom: 8, gap: 4 }}>
-      <View style={{ borderRadius: 30, backgroundColor: "#FFFFFF" }}><MovementMark item={item} size={56} /></View>
-      <T v="heading" center color="#FFFFFF" style={{ marginTop: 10 }}>{item.snapshotId ? "Balance update" : item.title}</T>
+  return <DetailPage title="Transaction" hero={<View style={{ alignItems: "center", paddingBottom: 4, gap: 2 }}>
+      <View style={{ borderRadius: 30, backgroundColor: "#FFFFFF" }}><MovementMark item={item} size={40} /></View>
+      <T v="heading" center color="#FFFFFF" style={{ marginTop: 8 }}>{item.snapshotId ? "Balance update" : item.title}</T>
       <T v="display" num color="#FFFFFF">{money(shown, { sign: item.kind !== "transfer" })}</T>
       <T v="meta" color="rgba(255,255,255,0.8)">{item.kind === "transfer" ? "Between your accounts" : item.kind === "bill" ? "Bill payment" : classificationNames[item.kind]}</T>
     </View>}>
-    <Section style={{ marginTop: 20 }}><Card>
+    <Section style={{ marginTop: 16 }}><Card>
       {item.kind === "transfer" ? null : <Row title="Category" value={movementType(item)} valueColor={!item.category && sortable ? colors.warning : undefined} chevron={sortable} onPress={sortable ? () => setSorting(true) : undefined} />}
-      {[entry.accountId, ...(entry.type === "transfer" ? [entry.toId] : [])].map((accountId, index) => { const found = account(accountId); return found ? <Row key={accountId} left={<AccountMark account={found} size={34} />} title={found.name} detail={entry.type === "transfer" ? (index ? "To" : "From") : "Account"} chevron onPress={() => router.push({ pathname: "/account", params: { id: accountId } })} /> : null; })}
+      {[entry.accountId, ...(entry.type === "transfer" ? [entry.toId] : [])].map((accountId, index) => { const found = account(accountId); return found ? <Row key={accountId} left={<AccountMark account={found} />} title={found.name} detail={entry.type === "transfer" ? (index ? "To" : "From") : "Account"} chevron onPress={() => router.push({ pathname: "/account", params: { id: accountId } })} /> : null; })}
       {details.map((detail, index) => <Row key={detail.title} title={detail.title} value={detail.value} last={index === details.length - 1 && !item.note} />)}
       {item.note ? <Row title="Note" detail={item.note} lines={6} last /> : null}
     </Card></Section>
-    <Section style={{ gap: 10 }}>
-      {item.snapshotId ? <Button kind="soft" icon="help-buoy-outline" label="Explain this difference" onPress={() => router.push({ pathname: "/check-in", params: { snapshotId: entry.id } })} /> : null}
-      {editable ? <Button kind="soft" icon="create-outline" label="Edit" onPress={() => router.push({ pathname: "/record", params: { entryId: entry.id } })} /> : null}
-      {editable && others.length ? <Button kind="soft" icon="swap-horizontal" label="This was between my own accounts" onPress={() => setMoving(true)} /> : null}
-      <Button kind="plain" icon="trash-outline" label="Remove" onPress={() => setRemoving(true)} />
-    </Section>
+    <Section style={{ marginTop: 12 }}><Card>
+      {item.snapshotId ? <Row icon="help-buoy-outline" title="Explain this difference" chevron onPress={() => router.push({ pathname: "/check-in", params: { snapshotId: entry.id } })} /> : null}
+      {editable ? <Row icon="create-outline" title="Edit" chevron onPress={() => router.push({ pathname: "/record", params: { entryId: entry.id } })} /> : null}
+      {editable && others.length ? <Row icon="swap-horizontal" tone="#8B5CF6" title="This was between my own accounts" chevron onPress={() => setMoving(true)} /> : null}
+      <Row danger icon="trash-outline" title="Remove" onPress={() => setRemoving(true)} />
+    </Card></Section>
     <CategorySheet open={sorting} kind={direction === 1 ? "in" : "out"} value={item.category} onClose={() => setSorting(false)} onPick={setCategory} />
-    <OptionSheet open={moving} title={direction === 1 ? "It came from" : "It went to"} onClose={() => setMoving(false)} options={others.map((candidate) => ({ key: candidate.id, label: candidate.name, left: <AccountMark account={candidate} size={34} /> }))}
+    <OptionSheet open={moving} title={direction === 1 ? "It came from" : "It went to"} onClose={() => setMoving(false)} options={others.map((candidate) => ({ key: candidate.id, label: candidate.name, left: <AccountMark account={candidate} size={30} /> }))}
       onPick={(otherId) => void dispatch({ type: "to-transfer", entryId: entry.id, otherId }).then(() => toast("Changed to a transfer"), (error: Error) => toast(error.message))} />
     <Confirm open={removing} title="Remove this?" danger action="Remove" onClose={() => setRemoving(false)}
       message={item.snapshotId ? "The whole balance update goes, and the account returns to the balance worked out from its activity." : "The account balance changes as if this never happened." + (entry.sms ? " It will not be added again from your messages." : "")}

@@ -8,12 +8,12 @@ import { T } from "../ui/kit";
 const IN = "#12A150", OUT = "#1668E3";
 
 /** Money in beside money out, one pair a month. Tap a month to read it. */
-export function PairBars({ rows, selected, onSelect, hidden, height = 130 }: { rows: { month: string; income: number; spending: number }[]; selected: string; onSelect: (month: string) => void; hidden?: boolean; height?: number }) {
+export function PairBars({ rows, selected, onSelect, hidden, height = 104 }: { rows: { month: string; income: number; spending: number }[]; selected: string; onSelect: (month: string) => void; hidden?: boolean; height?: number }) {
   const top = Math.max(1, ...rows.flatMap(({ income, spending }) => [income, spending]));
   return <View>
-    <View style={{ flexDirection: "row", gap: 16, marginBottom: 14 }}>
+    <View style={{ flexDirection: "row", gap: 12, marginBottom: 10 }}>
       {([["Money in", IN], ["Money out", OUT]] as const).map(([label, color]) => <View key={label} style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-        <View style={{ width: 9, height: 9, borderRadius: 3, backgroundColor: color }} /><T v="meta">{label}</T>
+        <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: color }} /><T v="meta">{label}</T>
       </View>)}
       <T v="meta" style={{ marginLeft: "auto" }}>{hidden ? "" : "Highest " + compact(top)}</T>
     </View>
@@ -21,7 +21,7 @@ export function PairBars({ rows, selected, onSelect, hidden, height = 130 }: { r
       {rows.map(({ month, income, spending }) => <Pressable key={month} accessibilityRole="button" accessibilityState={{ selected: month === selected }} onPress={() => onSelect(month)}
         accessibilityLabel={displayDate(month, { month: "long" }) + (hidden ? "" : `: in ${compact(income)}, out ${compact(spending)}`)}
         style={{ flex: 1, height, flexDirection: "row", alignItems: "flex-end", justifyContent: "center", gap: 2, borderTopLeftRadius: 10, borderTopRightRadius: 10, backgroundColor: month === selected ? colors.primarySoft : "transparent" }}>
-        {([[income, IN], [spending, OUT]] as const).map(([value, color]) => <View key={color} style={{ width: 13, height: value ? Math.max(3, (value / top) * (height - 10)) : 0, backgroundColor: color, borderTopLeftRadius: 4, borderTopRightRadius: 4 }} />)}
+        {([[income, IN], [spending, OUT]] as const).map(([value, color]) => <View key={color} style={{ width: 9, height: value ? Math.max(3, (value / top) * (height - 10)) : 0, backgroundColor: color, borderTopLeftRadius: 3, borderTopRightRadius: 3 }} />)}
       </Pressable>)}
     </View>
     <View style={{ flexDirection: "row", marginTop: 6 }}>
