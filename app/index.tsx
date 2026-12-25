@@ -135,13 +135,13 @@ export default function Welcome() {
     );
   }
   return (
-    <AuthPage top={6} gap={0}>
+    <AuthPage gap={0}>
           <View
             style={{
               flexDirection: "row",
               alignItems: "center",
               marginLeft: -8,
-              marginBottom: 22,
+              marginBottom: 16,
             }}
           >
             <IconButton

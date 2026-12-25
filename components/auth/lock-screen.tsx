@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from "react";
 import { BackHandler, View } from "react-native";
-import { StatusBar } from "expo-status-bar";
 import { useAppStore } from "../../lib/AppStore";
 import { biometricsReady } from "../../lib/biometrics";
 import { requireThat } from "../../lib/ledger-schema";
@@ -51,9 +50,8 @@ export function LockScreen() {
       accessibilityViewIsModal
       style={{ position: "absolute", inset: 0, backgroundColor: colors.white }}
     >
-      <StatusBar style="dark" />
-      <AuthPage top={65}>
-          <Logo style={{ alignSelf: "center", marginBottom: 34 }} />
+      <AuthPage>
+          <Logo style={{ alignSelf: "center", marginTop: 6, marginBottom: 20 }} />
           {view === "unlock" ? (
             <>
               <View style={{ alignItems: "center", gap: 2, marginBottom: 10 }}>

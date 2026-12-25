@@ -64,18 +64,19 @@ export async function keyboard(app) {
   assert.equal(await app.run(`document.activeElement.getAttribute("aria-label")`), "Name", "a new bill should start in its name"); await app.run("__keyboard(300)"); await pause(400); await close();
   await app.tap("Category:"); await pause(400); await app.tap("New category"); await pause(1000);
   assert.equal(await app.run(`document.activeElement.getAttribute("aria-label")`), "Name"); await app.run("__keyboard(300)"); await pause(500); await app.shot("keyboard-2-sheet"); await close();
-  await app.open("/"); await app.see("Welcome back", 30_000); await pause(1200); await stillLogin(app);
+  await app.open("/"); await app.see("Welcome back", 30_000); await pause(1200); await centredLogin(app);
 }
-/** On login the keyboard may only cover the blue. The form must not move, and no white may show under it. */
-async function stillLogin(app) {
-  const look = () => app.run(`(() => { const { top, bottom } = document.querySelector("[data-testid=auth-panel]").getBoundingClientRect(); return [top, bottom, document.activeElement.getBoundingClientRect().bottom]; })()`);
-  const [top, bottom] = await look();
-  assert.ok(top === 0 && bottom < 554, `the login form should fit above the keyboard, not end at ${bottom}`);
+/** The login card sits in the middle of the screen, and in the middle of what is left once the keyboard is open. */
+async function centredLogin(app) {
+  const look = () => app.run(`(() => { const { top, bottom } = document.querySelector("[data-testid=auth-panel]").getBoundingClientRect(); return { top, bottom, middle: (top + bottom) / 2 }; })()`);
+  const middle = await app.run("innerHeight / 2");
+  const at = await look();
+  assert.ok(Math.abs(at.middle - middle) <= 1, `the login card should be centred on ${middle}, not ${at.middle}`);
   await roomFirst(app, "Password"); await app.shot("keyboard-3-login");
   const typing = await look();
-  assert.deepEqual(typing.slice(0, 2), [top, bottom], "the login form should not move for the keyboard");
+  assert.ok(typing.top >= 0 && typing.bottom < 554 && Math.abs(typing.middle - 277) <= 1, `the login card should be centred above the keyboard, not at ${JSON.stringify(typing)}`);
   await app.run("__keyboard(0)"); await pause(400);
-  assert.deepEqual((await look()).slice(0, 2), [top, bottom], "the login form should not move when the keyboard closes");
+  assert.ok(Math.abs((await look()).middle - middle) <= 1, "the login card should return to the middle");
 }
 const unlock = async (app, password) => { await app.type("Password", password); await app.tap("Unlock", true); };
 
