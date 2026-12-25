@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { focusedInput, onKeyboard, roomFirst } from "../../lib/keyboard";
 
 export type Input = React.ComponentRef<typeof TextInput>;
-type Kind = "digits" | "text";
+export type Kind = "digits" | "text" | "password";
 type KeyboardState = { typing: boolean; lift: number; height: number; settled: number; space: SharedValue<number> | null };
 const Space = createContext<KeyboardState>({ typing: false, lift: 0, height: 0, settled: 0, space: null });
 /** `lift` is how much of the app's own window the keyboard covers. `height` is the height of that window. */
@@ -14,7 +14,7 @@ export const useKeyboard = () => use(Space);
 /** The field that will be typed in once there is room for it. */
 let waiting: Input | null = null;
 let ask: ((input: Input, kind: Kind) => void) | null = null;
-/** How tall each kind of keyboard was last time, down to the bottom of the screen. */
+/** The tallest each kind of keyboard has been, down to the bottom of the screen. Too much room closes up, but too little makes Android slide the window. */
 const seen: Partial<Record<Kind, number>> = {};
 
 /** Starts typing in a field, once the page has moved it clear of where the keyboard will be. */
@@ -54,12 +54,12 @@ export function KeyboardSpace({ children }: { children: React.ReactNode }) {
       waiting = input;
       // The room is already there, for example after a quick second tap.
       if (early.current) { setSettled((count) => count + 1); return; }
-      setExpected(Math.round(seen[next] ?? tallest.current * 0.46));
+      setExpected(Math.round(seen[next] ?? tallest.current * 0.5));
     };
     const stop = onKeyboard((next) => {
       open.current = next;
       if (next) {
-        seen[kind.current] = next + bottom.current;
+        seen[kind.current] = Math.max(seen[kind.current] ?? 0, next + bottom.current);
         setExpected(0);
       } else if (!waiting) {
         setExpected(0);

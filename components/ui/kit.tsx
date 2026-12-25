@@ -222,11 +222,11 @@ function FieldShell({ label, optional, hint, error, focused, left, right, tall, 
 }
 
 /** Opens the keyboard through `typeIn`, so the page makes room first. Until then, taps go to `press` and not to the input. */
-function useTyping(keyboardType: TextInputProps["keyboardType"], autoFocus?: boolean) {
+function useTyping(keyboardType: TextInputProps["keyboardType"], autoFocus?: boolean, secure?: boolean) {
   const input = useRef<Input>(null);
   const { typing } = useKeyboard();
   const early = roomFirst();
-  const press = () => typeIn(input.current, /pad|numeric/.test(keyboardType ?? "") ? "digits" : "text");
+  const press = () => typeIn(input.current, secure ? "password" : /pad|numeric/.test(keyboardType ?? "") ? "digits" : "text");
   const start = useRef(press);
   start.current = press;
   useEffect(() => {
@@ -241,7 +241,7 @@ function useTyping(keyboardType: TextInputProps["keyboardType"], autoFocus?: boo
 export function Field({ label, optional, hint, error, icon, secure, style, prefix, ...input }: TextInputProps & Shell & { icon?: IconName; secure?: boolean; prefix?: string }) {
   const [focused, setFocused] = useState(false);
   const [hidden, setHidden] = useState(Boolean(secure));
-  const keys = useTyping(input.keyboardType, input.autoFocus);
+  const keys = useTyping(input.keyboardType, input.autoFocus, secure);
   return <FieldShell onPress={keys.press} label={label} optional={optional} hint={hint} error={error} focused={focused} tall={input.multiline} left={icon ? <Icon name={icon} size={15} color={focused ? colors.primary : colors.faint} /> : undefined}
     right={secure ? <Press accessibilityLabel={hidden ? "Show password" : "Hide password"} hitSlop={14} onPress={() => setHidden(!hidden)}><Icon name={hidden ? "eye-outline" : "eye-off-outline"} size={16} color={colors.faint} /></Press> : undefined}>
     <View pointerEvents={keys.reach} style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>

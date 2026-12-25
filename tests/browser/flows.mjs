@@ -64,6 +64,18 @@ export async function keyboard(app) {
   assert.equal(await app.run(`document.activeElement.getAttribute("aria-label")`), "Name", "a new bill should start in its name"); await app.run("__keyboard(300)"); await pause(400); await close();
   await app.tap("Category:"); await pause(400); await app.tap("New category"); await pause(1000);
   assert.equal(await app.run(`document.activeElement.getAttribute("aria-label")`), "Name"); await app.run("__keyboard(300)"); await pause(500); await app.shot("keyboard-2-sheet"); await close();
+  await app.open("/"); await app.see("Welcome back", 30_000); await pause(1200); await stillLogin(app);
+}
+/** On login the keyboard may only cover the blue. The form must not move, and no white may show under it. */
+async function stillLogin(app) {
+  const look = () => app.run(`(() => { const { top, bottom } = document.querySelector("[data-testid=auth-panel]").getBoundingClientRect(); return [top, bottom, document.activeElement.getBoundingClientRect().bottom]; })()`);
+  const [top, bottom] = await look();
+  assert.ok(top === 0 && bottom < 554, `the login form should fit above the keyboard, not end at ${bottom}`);
+  await roomFirst(app, "Password"); await app.shot("keyboard-3-login");
+  const typing = await look();
+  assert.deepEqual(typing.slice(0, 2), [top, bottom], "the login form should not move for the keyboard");
+  await app.run("__keyboard(0)"); await pause(400);
+  assert.deepEqual((await look()).slice(0, 2), [top, bottom], "the login form should not move when the keyboard closes");
 }
 const unlock = async (app, password) => { await app.type("Password", password); await app.tap("Unlock", true); };
 
