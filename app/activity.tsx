@@ -4,6 +4,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { MovementRow } from "../components/rows";
 import { Chip, Empty, IconButton, T } from "../components/ui/kit";
 import { useMoney } from "../components/ui/screen";
+import { withSkeleton } from "../components/ui/skeleton";
 import { OptionSheet, SearchField } from "../components/ui/sheet";
 import { AccountMark } from "../components/marks";
 import { useAppStore } from "../lib/AppStore";
@@ -20,7 +21,7 @@ const matches: Record<Kind, (item: Movement) => boolean> = {
   all: () => true, in: ({ kind, amount }) => kind === "money-in" || (kind === "investment" && amount > 0), out: isSpending, move: ({ kind }) => kind === "transfer", bill: ({ kind }) => kind === "bill", other: ({ kind }) => kind === "unclassified" || kind === "correction",
 };
 
-export default function Activity() {
+function Activity() {
   const params = useLocalSearchParams<{ kind?: Kind; month?: string; category?: string; q?: string; accountId?: string }>();
   const { ledger, date } = useAppStore();
   const { money } = useMoney();
@@ -78,3 +79,5 @@ export default function Activity() {
     <OptionSheet open={picking === "account"} title="Account" value={accountId} onClose={() => setPicking(null)} onPick={setAccountId} options={[{ key: "", label: "Any account" }, ...ledger.accounts.map((account) => ({ key: account.id, label: account.name, left: <AccountMark account={account} size={30} /> }))]} />
   </View>;
 }
+
+export default withSkeleton(Activity, "list");

@@ -6,6 +6,7 @@ import { AccountMark } from "../components/marks";
 import { MovementRow } from "../components/rows";
 import { Card, Empty, Figures, IconButton, Row, Section, Segments, T, type IconName } from "../components/ui/kit";
 import { DetailPage, HeroFigure, onBlue, Page, QuickActions, useMoney } from "../components/ui/screen";
+import { withSkeleton } from "../components/ui/skeleton";
 import { Confirm, OptionSheet } from "../components/ui/sheet";
 import { useAppStore } from "../lib/AppStore";
 import { displayDate, monthStart } from "../lib/calendar";
@@ -16,7 +17,7 @@ import { colors } from "../lib/theme";
 import { toast } from "../lib/toast";
 import { accountViews, changeText, firstDay, monthName, rangeStart, ranges, signedFor, type Range } from "../lib/view";
 
-export default function Account() {
+function Account() {
   const { id = "" } = useLocalSearchParams<{ id: string }>();
   const { ledger, date, dispatch } = useAppStore();
   const { money, hidden } = useMoney();
@@ -72,3 +73,5 @@ export default function Account() {
       onConfirm={() => dispatch({ type: "link-sms", accountId: id, link: null })} />
   </DetailPage>;
 }
+
+export default withSkeleton(Account, "detail");

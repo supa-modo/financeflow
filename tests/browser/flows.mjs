@@ -78,6 +78,26 @@ async function centredLogin(app) {
   await app.run("__keyboard(0)"); await pause(400);
   assert.ok(Math.abs((await look()).middle - middle) <= 1, "the login card should return to the middle");
 }
+/** Freezes each page on its loading outline, checks it, then lets the page through. */
+export async function loading(app) {
+  await app.send("Page.addScriptToEvaluateOnNewDocument", { source: `{ const real = setTimeout; globalThis.__held = []; globalThis.setTimeout = (work, ms, ...rest) => globalThis.__hold && ms === 220 ? __held.push(work) : real(work, ms, ...rest); }` });
+  await join(app);
+  await account(app, { kind: "Bank", provider: "KCB Bank", name: "Main bank", balance: 60000 });
+  const outline = async (open, name, ready) => {
+    await app.run("__hold = true"); await open();
+    const shown = () => app.run(`[...document.querySelectorAll("[data-testid=skeleton]")].some((el) => el.getBoundingClientRect().width && !el.closest('[aria-hidden="true"]'))`);
+    await app.until(shown, name + " to show its outline"); await pause(300); await app.shot("loading-" + name);
+    await app.run("__hold = false; __held.splice(0).forEach((work) => work())");
+    await app.until(async () => !(await shown()), name + " to finish loading"); await app.see(ready);
+  };
+  await outline(() => app.tap("Accounts", true), "accounts", "1 place holds your money");
+  await outline(() => app.tap("Main bank"), "account", "Counted in total balance"); await app.tap("Go back");
+  await outline(() => app.tap("Plan", true), "plan", "No bills yet");
+  await outline(() => app.tap("Insights", true), "insights", "Balance over time");
+  await app.tap("Home", true); await outline(() => app.tap("Settings"), "settings", "Security and privacy");
+  await app.tap("Lock now"); await app.see("Welcome back"); await app.open("/"); await app.see("Welcome back", 30_000); await pause(1200);
+  await outline(() => unlock(app, PASSWORD), "home", "Where your money is");
+}
 const unlock = async (app, password) => { await app.type("Password", password); await app.tap("Unlock", true); };
 
 export async function messages(app) {

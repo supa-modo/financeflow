@@ -4,6 +4,7 @@ import { useRouter } from "expo-router";
 import { Avatar } from "../components/marks";
 import { Button, Card, Field, Figures, Press, Row, Section, T } from "../components/ui/kit";
 import { Page } from "../components/ui/screen";
+import { withSkeleton } from "../components/ui/skeleton";
 import { useSave } from "../components/ui/sheet";
 import { useAppStore } from "../lib/AppStore";
 import { displayDate } from "../lib/calendar";
@@ -14,7 +15,7 @@ import { toast } from "../lib/toast";
 import { isEmail, isKenyanPhone } from "../lib/validation";
 import { firstDay } from "../lib/view";
 
-export default function Profile() {
+function Profile() {
   const { ledger, images, date, dispatch, setImage } = useAppStore();
   const router = useRouter();
   const save = useSave();
@@ -52,3 +53,5 @@ export default function Profile() {
     <Section style={{ marginTop: 12 }}><Card><Row icon="settings-outline" tone={colors.muted} title="Open settings" chevron onPress={() => router.push("/settings")} /></Card></Section>
   </Page>;
 }
+
+export default withSkeleton(Profile, "list");

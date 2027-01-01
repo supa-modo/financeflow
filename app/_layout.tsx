@@ -12,6 +12,7 @@ import { AppSplash } from "../components/brand/AppSplash";
 import { KeyboardSpace } from "../components/ui/keyboard";
 import { SheetHost, ToastHost, useSheetOpen } from "../components/ui/sheet";
 import { GOOGLE_SANS_FLEX_9PT } from "../constants/typography";
+import { PageSkeleton } from "../components/ui/skeleton";
 import { AppStoreProvider, useAppStore } from "../lib/AppStore";
 import { clearExports } from "../lib/backup";
 import { setTab } from "../lib/tabs";
@@ -47,6 +48,7 @@ function Root() {
       <SheetHost />
       <ToastHost />
     </View> : null}
+    {status === "loading" ? <PageSkeleton shape="home" /> : null}
     {status === "error" ? <StorageProblem /> : null}
     {status === "locked" ? <LockScreen /> : null}
     {splash ? <AppSplash onFinish={() => setSplash(false)} /> : null}

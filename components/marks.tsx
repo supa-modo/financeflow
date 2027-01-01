@@ -24,7 +24,7 @@ export function ProviderMark({ provider, type, size = 32, uri }: { provider: str
   const corner = size * 0.3;
   if (uri) return <Image source={{ uri }} resizeMode="cover" accessibilityIgnoresInvertColors style={{ width: size, height: size, borderRadius: corner, backgroundColor: colors.fill }} />;
   const mark = type === "cash" ? undefined : providerMark(provider);
-  if (!mark) return <IconTile square name={ACCOUNT_TYPES[type].icon} color={ACCOUNT_TYPES[type].color} tint={ACCOUNT_TYPES[type].tint} size={size} />;
+  if (!mark) return <IconTile square name={ACCOUNT_TYPES[type].icon} color={ACCOUNT_TYPES[type].color} size={size} />;
   const [, letters, color] = mark;
   return <View style={{ width: size, height: size, borderRadius: corner, backgroundColor: color, alignItems: "center", justifyContent: "center" }}>
     <T color={colors.white} style={{ fontFamily: font.extrabold, fontSize: size * (letters.length > 2 ? 0.29 : 0.38), lineHeight: size * 0.5, letterSpacing: -0.4 }}>{letters}</T>
@@ -56,15 +56,15 @@ const CATEGORY: Record<string, [IconName, string]> = {
 export const categoryColor = (name: string) => CATEGORY[name]?.[1] ?? "#667085";
 
 export function CategoryMark({ name, size = 32, tone }: { name: string; size?: number; tone?: string }) {
-  const [icon, own] = CATEGORY[name] ?? (name ? ["pricetag-outline", "#667085"] as const : ["help-outline", "#935008"] as const);
+  const [icon, own] = CATEGORY[name] ?? (name ? ["pricetag-outline", "#667085"] as const : ["help-outline", "#D97706"] as const);
   const color = tone ?? own;
-  return <IconTile name={icon} color={color} tint={color + "18"} size={size} />;
+  return <IconTile name={icon} color={color} size={size} />;
 }
 
 export function MovementMark({ item, size = 32 }: { item: Movement; size?: number }) {
-  if (item.kind === "transfer") return <IconTile name="swap-horizontal" color={colors.primary} tint={colors.primaryTint} size={size} />;
-  if (item.kind === "correction") return <IconTile name="construct-outline" color="#667085" tint={colors.fill} size={size} />;
-  if (item.kind === "investment") return <IconTile name="trending-up-outline" color="#0891B2" tint="#E5F6FA" size={size} />;
-  if (item.kind === "money-in" && !CATEGORY[item.category]) return <IconTile name="arrow-down-outline" color="#12A150" tint={colors.successTint} size={size} />;
+  if (item.kind === "transfer") return <IconTile name="swap-horizontal" size={size} />;
+  if (item.kind === "correction") return <IconTile name="construct-outline" color="#667085" size={size} />;
+  if (item.kind === "investment") return <IconTile name="trending-up-outline" color="#0891B2" size={size} />;
+  if (item.kind === "money-in" && !CATEGORY[item.category]) return <IconTile name="arrow-down-outline" color="#12A150" size={size} />;
   return <CategoryMark name={item.category} size={size} />;
 }

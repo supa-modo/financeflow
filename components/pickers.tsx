@@ -21,7 +21,7 @@ export function AccountField({ label = "Account", value, onChange, exclude, opti
   return <>
     <Picker label={label} optional={optional} value={chosen?.name ?? (optional ? none : undefined)} placeholder="Choose an account" left={chosen ? <AccountMark account={chosen} size={28} /> : undefined} onPress={() => setOpen(true)} />
     <OptionSheet open={open} title={label} value={value ?? (optional ? "" : null)} onClose={() => setOpen(false)} onPick={(key) => onChange(key || null)}
-      options={[...(optional ? [{ key: "", label: none, left: <IconTile square name="remove" size={30} color={colors.muted} tint={colors.fill} /> }] : []),
+      options={[...(optional ? [{ key: "", label: none, left: <IconTile square name="remove" size={30} color={colors.muted} /> }] : []),
         ...accounts.map((account) => ({ key: account.id, label: account.name, detail: money(account.balance), left: <AccountMark account={account} size={30} /> }))]}
       footer={accounts.length ? undefined : <Button small kind="soft" icon="add" label="Add an account" onPress={() => { setOpen(false); router.push("/edit-account"); }} />} />
   </>;
@@ -77,7 +77,7 @@ export function IncomeField({ value, onChange }: { value: string | null; onChang
   const [open, setOpen] = useState(false);
   const chosen = ledger.incomes.find(({ id }) => id === value);
   return <>
-    <Picker label="Paid from which income" optional value={chosen?.name ?? "Not decided"} left={<IconTile name="cash-outline" size={28} color="#12A150" tint={colors.successTint} />} onPress={() => setOpen(true)} />
+    <Picker label="Paid from which income" optional value={chosen?.name ?? "Not decided"} left={<IconTile name="cash-outline" size={28} color="#12A150" />} onPress={() => setOpen(true)} />
     <OptionSheet open={open} title="Paid from which income" value={value ?? ""} onClose={() => setOpen(false)} onPick={(key) => onChange(key || null)}
       options={[{ key: "", label: "Not decided", icon: "remove-outline" as const, tone: colors.muted }, ...ledger.incomes.map((income) => ({ key: income.id, label: income.name, detail: money(income.expected) + " a month", icon: "cash-outline" as const, tone: "#12A150" }))]}
       footer={<Button small kind="soft" icon="add" label="Add an income" onPress={() => { setOpen(false); router.push("/income"); }} />} />

@@ -5,6 +5,7 @@ import Constants from "expo-constants";
 import { Avatar } from "../components/marks";
 import { Button, Card, Field, Notice, Row, Section, T, ToggleRow, type IconName } from "../components/ui/kit";
 import { Page } from "../components/ui/screen";
+import { withSkeleton } from "../components/ui/skeleton";
 import { OptionSheet, Sheet, useSave } from "../components/ui/sheet";
 import { useAppStore } from "../lib/AppStore";
 import { biometricsReady, confirmIdentity } from "../lib/biometrics";
@@ -19,7 +20,7 @@ type Prefs = Ledger["profile"];
 const LOCK = [["0", "Right away"], ["1", "After 1 minute"], ["5", "After 5 minutes"], ["15", "After 15 minutes"]] as const;
 const FRESH = [["0", "Never"], ["7", "Every week"], ["14", "Every two weeks"], ["30", "Every month"]] as const;
 
-export default function Settings() {
+function Settings() {
   const { ledger, date, dispatch, checkPassword, setPassword, eraseAll, lock, access, reminderError } = useAppStore();
   const router = useRouter();
   const save = useSave();
@@ -97,3 +98,5 @@ export default function Settings() {
     </Sheet>
   </Page>;
 }
+
+export default withSkeleton(Settings, "list");

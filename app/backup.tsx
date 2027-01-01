@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Platform } from "react-native";
 import { Button, Card, Field, Row, Section, T } from "../components/ui/kit";
 import { Page } from "../components/ui/screen";
+import { withSkeleton } from "../components/ui/skeleton";
 import { useSave } from "../components/ui/sheet";
 import { useAppStore } from "../lib/AppStore";
 import { saveExport } from "../lib/backup";
@@ -10,7 +11,7 @@ import { requireThat } from "../lib/ledger-schema";
 import { toast } from "../lib/toast";
 import { MIN_PASSWORD_LENGTH } from "../lib/validation";
 
-export default function Backup() {
+function Backup() {
   const { ledger, images, date, makeBackup, checkPassword, dispatch } = useAppStore();
   const save = useSave();
   const [password, setPassword] = useState("");
@@ -42,3 +43,5 @@ export default function Backup() {
     </Section>
   </Page>;
 }
+
+export default withSkeleton(Backup, "list");

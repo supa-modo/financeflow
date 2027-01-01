@@ -5,6 +5,7 @@ import { MovementMark } from "../components/marks";
 import { CategorySheet } from "../components/pickers";
 import { Card, Empty, Row, Section, T } from "../components/ui/kit";
 import { DetailPage, Page, useMoney } from "../components/ui/screen";
+import { withSkeleton } from "../components/ui/skeleton";
 import { Confirm, OptionSheet } from "../components/ui/sheet";
 import { AccountMark } from "../components/marks";
 import { useAppStore } from "../lib/AppStore";
@@ -14,7 +15,7 @@ import { colors } from "../lib/theme";
 import { toast } from "../lib/toast";
 import { activeAccounts, movementTime, movementType } from "../lib/view";
 
-export default function EntryPage() {
+function EntryPage() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { ledger, date, dispatch } = useAppStore();
   const { money } = useMoney();
@@ -72,3 +73,5 @@ export default function EntryPage() {
       onConfirm={async () => { await dispatch({ type: "void-entry", entryId: entry.id }); router.back(); toast("Removed"); }} />
   </DetailPage>;
 }
+
+export default withSkeleton(EntryPage, "list");

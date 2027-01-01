@@ -14,7 +14,7 @@ import { colors, gutter } from "../../lib/theme";
 import { activeAccounts, changeText, firstDay, monthName, rangeStart, ranges, type Range } from "../../lib/view";
 import { Donut, toSlices } from "../charts/donut";
 import { LineChart } from "../charts/line";
-import { Avatar } from "../marks";
+import { Avatar, CategoryMark } from "../marks";
 import { BillRow, MovementRow } from "../rows";
 import { Bar, Button, Card, Empty, Figures, Icon, IconButton, IconTile, Press, Row, Section, Segments, T, type IconName } from "../ui/kit";
 import { HeroFigure, onBlue, QuickActions, TabPage, useMoney } from "../ui/screen";
@@ -127,9 +127,12 @@ export function HomeTab() {
     </Card></Section>
 
     {budgets.length ? <Section title="Budgets" action="See all" onAction={() => setTab("plan", "budgets")} index={6}><Card padded style={{ gap: 13 }}>
-      {budgets.slice(0, 3).map((item) => <View key={item.id}>
-        <View style={{ flexDirection: "row", marginBottom: 6 }}><T v="row" style={{ flex: 1 }}>{item.category}</T><T v="meta" num color={item.left < 0 ? colors.danger : undefined}>{money(Math.abs(item.left))} {item.left < 0 ? "over" : "left"}</T></View>
-        <Bar share={item.share} color={item.left < 0 ? "#D92D20" : item.share > 0.85 ? "#EA7317" : colors.primary} />
+      {budgets.slice(0, 3).map((item) => <View key={item.id} style={{ flexDirection: "row", alignItems: "center", gap: 11 }}>
+        <CategoryMark name={item.category} />
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <View style={{ flexDirection: "row", marginBottom: 6 }}><T v="row" numberOfLines={1} style={{ flex: 1 }}>{item.category}</T><T v="meta" num color={item.left < 0 ? colors.danger : undefined}>{money(Math.abs(item.left))} {item.left < 0 ? "over" : "left"}</T></View>
+          <Bar share={item.share} color={item.left < 0 ? "#D92D20" : item.share > 0.85 ? "#EA7317" : colors.primary} />
+        </View>
       </View>)}
     </Card></Section> : null}
 

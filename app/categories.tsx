@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { CategoryMark } from "../components/marks";
 import { Button, Card, Empty, Field, Icon, Notice, Press, Row, Section, T } from "../components/ui/kit";
 import { Page } from "../components/ui/screen";
+import { withSkeleton } from "../components/ui/skeleton";
 import { Sheet, useSave } from "../components/ui/sheet";
 import { useAppStore } from "../lib/AppStore";
 import { defaultCategories } from "../lib/ledger";
@@ -9,7 +10,7 @@ import { requireThat } from "../lib/ledger-schema";
 import { colors } from "../lib/theme";
 import { toast } from "../lib/toast";
 
-export default function Categories() {
+function Categories() {
   const { ledger, dispatch } = useAppStore();
   const save = useSave();
   const [adding, setAdding] = useState(false);
@@ -34,3 +35,5 @@ export default function Categories() {
     </Sheet>
   </Page>;
 }
+
+export default withSkeleton(Categories, "list");

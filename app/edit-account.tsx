@@ -83,10 +83,10 @@ export default function EditAccount() {
     {logo ? <Button small kind="plain" label="Remove logo" style={{ alignSelf: "flex-end", marginTop: 6, marginRight: gutter }} onPress={() => setLogo(null)} /> : null}
 
     <Section title="What kind of account?" style={{ marginTop: logo ? 6 : 20 }}>
-      <View style={styles.grid}>{ACCOUNT_TYPE_ORDER.map((key) => { const on = type === key; const { label: kind, icon, color, tint: pale } = ACCOUNT_TYPES[key]; return <Press key={key} accessibilityLabel={kind} accessibilityState={{ selected: on }} style={styles.quarter}
+      <View style={styles.grid}>{ACCOUNT_TYPE_ORDER.map((key) => { const on = type === key; const { label: kind, icon, color } = ACCOUNT_TYPES[key]; return <Press key={key} accessibilityLabel={kind} accessibilityState={{ selected: on }} style={styles.quarter}
         onPress={() => { setType(key); if (!ACCOUNT_TYPES[key].providers.includes(provider)) setProvider(""); }}>
         <View style={[styles.type, on && { backgroundColor: color + "14", borderColor: color }]}>
-          <IconTile name={icon} color={on ? colors.white : color} tint={on ? color : pale} size={30} />
+          <IconTile name={icon} color={color} size={30} />
           <T v="tag" center numberOfLines={1} color={on ? colors.ink : colors.body} style={on && { fontFamily: font.semibold }}>{kind}</T>
         </View>
       </Press>; })}</View>

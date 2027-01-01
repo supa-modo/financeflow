@@ -138,7 +138,7 @@ function Income({ month, frame }: { month: string; frame: Frame }) {
       return <Section key={income.id} index={index + 1} style={{ marginTop: 14 }}><Card>
         <Press dim={0.7} accessibilityLabel={`Edit ${income.name}`} onPress={() => router.push({ pathname: "/income", params: { id: income.id } })} ><Cell style={{ gap: 10, padding: 13 }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 11 }}>
-            <IconTile name="cash-outline" color="#12A150" tint={colors.successTint} />
+            <IconTile name="cash-outline" color="#12A150" />
             <View style={{ flex: 1, minWidth: 0 }}><T v="row" bold numberOfLines={1}>{income.name}</T><T v="meta" numberOfLines={1}>Around day {income.day}{account ? " into " + account.name : ""}</T></View>
             <View style={{ alignItems: "flex-end" }}><T v="row" num>{money(income.expected)}</T><T v="meta" color={income.received ? colors.success : undefined}>{income.received ? money(income.received) + " in" : "Not received yet"}</T></View>
           </View>
@@ -164,7 +164,7 @@ function Goals({ frame }: { frame: Frame }) {
     const account = ledger.accounts.find(({ id }) => id === goal.accountId);
     return <Press key={goal.id} dim={0.8} accessibilityLabel={goal.name} onPress={() => router.push({ pathname: "/goal", params: { id: goal.id } })}><Card padded>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 11, marginBottom: 10 }}>
-        <IconTile name={progress.left ? "flag-outline" : "trophy-outline"} color="#8B5CF6" tint="#F2EDFE" />
+        <IconTile name={progress.left ? "flag-outline" : "trophy-outline"} color="#8B5CF6" />
         <View style={{ flex: 1, minWidth: 0 }}><T v="row" bold numberOfLines={1}>{goal.name}</T><T v="meta" numberOfLines={1}>{goal.due ? "By " + displayDate(goal.due) : "No date"}{account ? " · " + account.name : ""}</T></View>
         <T v="heading" num>{hidden ? "••" : percent(progress.share)}</T>
       </View>

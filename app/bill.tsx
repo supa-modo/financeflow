@@ -5,6 +5,7 @@ import { CategoryMark } from "../components/marks";
 import { billPill } from "../components/rows";
 import { Button, Card, Empty, IconButton, Row, Section, T } from "../components/ui/kit";
 import { DetailPage, HeroFigure, onBlue, Page, useMoney } from "../components/ui/screen";
+import { withSkeleton } from "../components/ui/skeleton";
 import { Confirm, OptionSheet } from "../components/ui/sheet";
 import { useAppStore } from "../lib/AppStore";
 import { closed, currentRevision, occurrences, repeatNames } from "../lib/bills";
@@ -13,7 +14,7 @@ import { toast } from "../lib/toast";
 
 export const reminderText = (days: number[]) => !days.length ? "None" : [...days].sort((a, b) => b - a).map((day) => (day ? (day === 1 ? "1 day before" : day + " days before") : "On the day")).join(", ");
 
-export default function Bill() {
+function Bill() {
   const { id = "", due } = useLocalSearchParams<{ id: string; due?: string }>();
   const { ledger, date, dispatch } = useAppStore();
   const { money } = useMoney();
@@ -67,3 +68,5 @@ export default function Bill() {
     <Confirm open={ending} title="End this bill?" message="No new dates are added from tomorrow. Payments already recorded stay." action="End bill" danger onClose={() => setEnding(false)} onConfirm={async () => { await dispatch({ type: "bill-status", billId: id, status: "archived" }); toast("Bill ended"); }} />
   </DetailPage>;
 }
+
+export default withSkeleton(Bill, "detail");

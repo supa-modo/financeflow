@@ -8,22 +8,21 @@ type AccountTypeMeta = {
   shortLabel?: string;
   icon: IconName;
   color: string;
-  tint: string;
   liquid: boolean;
   providers: string[];
 };
 
 export const ACCOUNT_TYPES: Record<AccountType, AccountTypeMeta> = {
-  "mobile-money": { label: "Mobile money", icon: "phone-portrait-outline", color: "#12A150", tint: "#E7F8EF", liquid: true, providers: ["M-Pesa", "Airtel Money", "T-Kash"] },
-  bank: { label: "Bank", icon: "business-outline", color: "#1668E3", tint: "#EBF2FF", liquid: true,
+  "mobile-money": { label: "Mobile money", icon: "phone-portrait-outline", color: "#12A150", liquid: true, providers: ["M-Pesa", "Airtel Money", "T-Kash"] },
+  bank: { label: "Bank", icon: "business-outline", color: "#1668E3", liquid: true,
     providers: ["KCB Bank", "I&M Bank", "Co-operative Bank", "NCBA Bank", "Equity Bank", "Absa Bank Kenya", "Stanbic Bank", "Standard Chartered", "DTB", "Family Bank", "M-Shwari", "KCB M-Pesa"] },
-  "money-market": { label: "Money market", icon: "bar-chart-outline", color: "#8B5CF6", tint: "#F2EDFE", liquid: false,
+  "money-market": { label: "Money market", icon: "bar-chart-outline", color: "#8B5CF6", liquid: false,
     providers: ["Etica Capital", "CIC Invest", "Britam", "NCBA Money Market Fund", "Sanlam Money Market Fund", "Old Mutual Money Market Fund", "Cytonn Money Market Fund", "Ziidi"] },
-  sacco: { label: "SACCO", icon: "people-outline", color: "#DB2777", tint: "#FDECF4", liquid: false, providers: ["Mzima SACCO", "Stima SACCO", "Mwalimu National SACCO", "Kenya Police SACCO", "Unaitas SACCO"] },
-  cash: { label: "Cash", icon: "wallet-outline", color: "#EA7317", tint: "#FEF1E6", liquid: true, providers: [] },
-  investment: { label: "Investment", icon: "trending-up-outline", color: "#0891B2", tint: "#E5F6FA", liquid: false, providers: ["NSE Stocks (CDS)", "Treasury Bills", "Treasury Bonds", "Unit Trust"] },
-  "fixed-deposit": { label: "Fixed deposit", icon: "lock-closed-outline", color: "#B7860B", tint: "#FBF4E0", liquid: false, providers: ["KCB Bank", "Equity Bank", "Co-operative Bank", "NCBA Bank"] },
-  other: { label: "Other", icon: "ellipsis-horizontal", color: "#667085", tint: "#F1F3F7", liquid: true, providers: [] },
+  sacco: { label: "SACCO", icon: "people-outline", color: "#DB2777", liquid: false, providers: ["Mzima SACCO", "Stima SACCO", "Mwalimu National SACCO", "Kenya Police SACCO", "Unaitas SACCO"] },
+  cash: { label: "Cash", icon: "wallet-outline", color: "#EA7317", liquid: true, providers: [] },
+  investment: { label: "Investment", icon: "trending-up-outline", color: "#0891B2", liquid: false, providers: ["NSE Stocks (CDS)", "Treasury Bills", "Treasury Bonds", "Unit Trust"] },
+  "fixed-deposit": { label: "Fixed deposit", icon: "lock-closed-outline", color: "#B7860B", liquid: false, providers: ["KCB Bank", "Equity Bank", "Co-operative Bank", "NCBA Bank"] },
+  other: { label: "Other", icon: "ellipsis-horizontal", color: "#667085", liquid: true, providers: [] },
 };
 
 export const ACCOUNT_TYPE_ORDER: AccountType[] = [

@@ -3,11 +3,12 @@ import { View } from "react-native";
 import { useRouter } from "expo-router";
 import { Button, Card, Empty, Section, T } from "../components/ui/kit";
 import { Page } from "../components/ui/screen";
+import { withSkeleton } from "../components/ui/skeleton";
 import { useAppStore } from "../lib/AppStore";
 import { dayOf, displayDate, timeOf } from "../lib/calendar";
 import { toast } from "../lib/toast";
 
-export default function Review() {
+function Review() {
   const { ledger, dispatch } = useAppStore();
   const router = useRouter();
   const waiting = ledger.messages.filter(({ status }) => status === "review").sort((a, b) => b.at - a.at);
@@ -24,3 +25,5 @@ export default function Review() {
     </Card>)}
   </Section></Page>;
 }
+
+export default withSkeleton(Review, "list");

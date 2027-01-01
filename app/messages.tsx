@@ -6,6 +6,7 @@ import { randomUUID } from "expo-crypto";
 import { AccountMark, ProviderMark } from "../components/marks";
 import { AmountField, Button, Card, Chip, Chips, Empty, IconTile, Notice, Picker, Row, Section, T, ToggleRow } from "../components/ui/kit";
 import { Page, useMoney } from "../components/ui/screen";
+import { withSkeleton } from "../components/ui/skeleton";
 import { OptionSheet, useSave } from "../components/ui/sheet";
 import { useAppStore } from "../lib/AppStore";
 import { expectToLeave } from "../lib/away";
@@ -22,7 +23,7 @@ import { activeAccounts } from "../lib/view";
 const PERIODS = [[30, "1 month"], [90, "3 months"], [180, "6 months"], [365, "1 year"]] as const;
 type Choice = Detected & { on: boolean; accountId: string; balanceText: string };
 
-export default function Messages() {
+function Messages() {
   const { ledger, date, access, refreshAccess, update, dispatch, sync } = useAppStore();
   const { money } = useMoney();
   const router = useRouter();
@@ -97,3 +98,5 @@ export default function Messages() {
     <T v="meta" style={{ paddingHorizontal: 18, marginTop: 16 }}>Works with M-Pesa, Airtel Money, M-Shwari, KCB, Equity, Co-op, NCBA, Absa, I&M, Stanbic, Standard Chartered, DTB, Family Bank and several money market funds. Messages it does not understand wait for you to check.</T>
   </Page>;
 }
+
+export default withSkeleton(Messages, "list");
